@@ -115,6 +115,9 @@
     }
     #question { font-size: 2rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
     #prompt { font-size: 0.9rem; }
+    #prompt.hint { color: var(--accent); font-weight: 700; }
+    #hint-btn { padding: 9px; font-size: 1rem; }
+    #hint-btn:disabled { opacity: 0.4; cursor: default; }
 
     #question-card.with-figure { position: relative; padding: 10px; }
     #figure svg { display: block; width: 100%; height: clamp(110px, 100dvh - 450px, 340px); }
@@ -148,6 +151,7 @@
       border-radius: 18px;
     }
     .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.removed { opacity: 0.3; text-decoration: line-through; }
     .choice.correct { opacity: 1; background: var(--correct-soft); border-color: var(--correct); }
     .choice.wrong { opacity: 1; background: var(--wrong-soft); border-color: var(--wrong); }
 
@@ -172,7 +176,7 @@
       touch-action: none;
       cursor: crosshair;
     }
-    .tools { display: flex; flex-direction: column; gap: 8px; }
+    .tools { display: flex; flex-direction: column; gap: 6px; }
     .tools button {
       flex: 1;
       padding: 4px 2px;
@@ -279,6 +283,7 @@
     </div>
 
     <div id="choices"></div>
+    <button id="hint-btn" class="secondary-btn">💡 ヒント（2択にしぼる）</button>
 
     <div id="writer" hidden>
       <div id="slots"></div>
@@ -287,6 +292,7 @@
         <div class="tools">
           <button id="undo-btn">一画戻す</button>
           <button id="clear-btn">消す</button>
+          <button id="write-hint-btn">💡 ヒント</button>
           <button id="giveup-btn">わからない</button>
         </div>
         <button id="write-btn" class="primary-btn"></button>
@@ -407,6 +413,8 @@
     let score = 0;
     let mistakes = [];
     let isReview = false;
+    let hintsUsed = 0;   // このクイズで使った回数
+    let hintLevel = 0;   // この問題で使った回数
 
     function shuffle(items) {
       const arr = [...items];
@@ -472,6 +480,7 @@
       index = 0;
       score = 0;
       mistakes = [];
+      hintsUsed = 0;
       showScreen('quiz-screen');
       showQuestion();
     }
@@ -499,6 +508,10 @@
       $('quiz-screen').classList.toggle('writing', method === 'write');
       showFigure(q, figure);
       $('prompt').textContent = prompt;
+      $('prompt').classList.remove('hint');
+      hintLevel = 0;
+      $('hint-btn').hidden = method === 'write';
+      $('hint-btn').disabled = $('write-hint-btn').disabled = false;
       $('feedback').replaceChildren();
       $('override-btn').hidden = true;
       $('next-btn').classList.remove('show');
@@ -595,6 +608,27 @@
       }));
     }
 
+    // 4択: 間違いの選択肢を2つ消す。手書き: 1回目は最初の1文字、2回目はよみ全体を見せる
+    function useHint() {
+      const q = questions[index];
+      const { answer } = MODES[mode];
+      hintLevel++;
+      hintsUsed++;
+      if (method === 'choice') {
+        const wrong = [...document.querySelectorAll('.choice')].filter(b => b.textContent !== q[answer]);
+        shuffle(wrong).slice(0, 2).forEach(b => {
+          b.disabled = true;
+          b.classList.add('removed');
+        });
+        $('hint-btn').disabled = true;
+        return;
+      }
+      const kana = q[`${answer}Kana`];
+      $('prompt').textContent = hintLevel === 1 ? `💡 「${kana[0]}」から始まります` : `💡 よみは「${kana}」`;
+      $('prompt').classList.add('hint');
+      $('write-hint-btn').disabled = hintLevel === 2;
+    }
+
     function finishQuestion(isCorrect, note = '') {
       const q = questions[index];
       if (isCorrect) score++;
@@ -602,6 +636,7 @@
       $('score').textContent = score;
       showFeedback(isCorrect, note);
       $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('hint-btn').hidden = true;
       $('next-btn').classList.add('show');
       $('next-btn').focus();
     }
@@ -849,8 +884,8 @@
       const total = questions.length;
       let isNewBest = false;
 
-      // 復習は問題が限られるため、ベストスコアの対象にしない
-      if (!isReview) {
+      // 復習は問題が限られるため、ヒントを使ったときは条件が違うため、ベストスコアの対象にしない
+      if (!isReview && hintsUsed === 0) {
         const key = bestKey(mode, areaKey, total, method);
         isNewBest = score > getBest(key);
         if (isNewBest) localStorage.setItem(key, score);
@@ -859,7 +894,7 @@
       $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
       $('result-score').textContent = `${score} / ${total}`;
       $('result-note').textContent =
-        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}`;
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}${hintsUsed ? `・ヒント${hintsUsed}回` : ''}`;
 
       $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
       $('mistake-list').replaceChildren(...mistakes.map(q => {
@@ -880,6 +915,8 @@
     $('zoom-btn').addEventListener('click', () => toggleZoom());
     $('undo-btn').addEventListener('click', () => { strokes[slot].pop(); refreshWriter(); });
     $('clear-btn').addEventListener('click', () => { strokes[slot] = []; refreshWriter(); });
+    $('hint-btn').addEventListener('click', useHint);
+    $('write-hint-btn').addEventListener('click', useHint);
     $('giveup-btn').addEventListener('click', giveUp);
     $('write-btn').addEventListener('click', submitWriting);
     $('override-btn').addEventListener('click', overrideResult);
