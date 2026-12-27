@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>The都道府県</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #1a1a2e 0%, #16213e 50%, #0f3460 100%) fixed;
+      min-height: 100dvh;
+      color: #fff;
+    }
+
+    button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible + span { outline: 3px solid #ffd166; outline-offset: 3px; }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 24px;
+    }
+    .screen.show { display: flex; }
+
+    .muted { color: rgba(255,255,255,0.65); }
+
+    .primary-btn, .secondary-btn {
+      width: 100%;
+      padding: 18px;
+      border-radius: 18px;
+      font-size: 1.1rem;
+      font-weight: 800;
+    }
+    .primary-btn { border: none; background: linear-gradient(135deg, #048a68, #118ab2); }
+    .secondary-btn { background: transparent; border: 1px solid rgba(255,255,255,0.3); }
+
+    /* ── トップ ── */
+    #top-screen { justify-content: center; gap: 22px; }
+    #top-screen header { text-align: center; }
+    #top-screen .logo { font-size: 3.4rem; }
+    #top-screen h1 { font-size: 2.1rem; font-weight: 900; margin: 8px 0; }
+
+    fieldset { border: none; }
+    legend { font-size: 0.9rem; font-weight: 700; margin-bottom: 10px; }
+    .options { display: flex; gap: 10px; }
+    .options.grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .options.grid span { padding: 12px 6px; line-height: 1.5; }
+    .options label { flex: 1; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; }
+    .options span {
+      display: block;
+      padding: 16px;
+      text-align: center;
+      font-weight: 700;
+      background: rgba(255,255,255,0.07);
+      border: 2px solid rgba(255,255,255,0.15);
+      border-radius: 16px;
+    }
+    .options input:checked + span { border-color: #06d6a0; background: rgba(6,214,160,0.18); }
+    #best { text-align: center; min-height: 1.5em; color: #ffd166; font-weight: 700; }
+
+    .credit { text-align: center; }
+
+    /* ── クイズ ── */
+    #quiz-screen { gap: 16px; }
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    #quit-btn { background: none; border: none; padding: 8px 8px 8px 0; font-size: 0.95rem; }
+    #score { color: #ffd166; }
+    #progress-track { height: 8px; border-radius: 999px; background: rgba(255,255,255,0.12); overflow: hidden; }
+    #progress-bar { height: 100%; width: 0; background: #06d6a0; transition: width 0.3s; }
+
+    #question-card {
+      padding: 24px 16px;
+      text-align: center;
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 24px;
+    }
+    #question { font-size: 2.4rem; font-weight: 900; line-height: 1.3; margin-bottom: 12px; }
+
+    #question-card.with-figure { position: relative; padding: 14px; }
+    #figure svg { display: block; width: 100%; height: min(320px, 42dvh); }
+    #quiz-screen.writing #figure svg { height: 170px; }
+    #quiz-screen.writing .with-figure ~ #writer #pad { width: min(100%, 230px); }
+    #figure path { fill: #f4f6fb; stroke: #5b6785; stroke-width: 0.7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    #figure path.target { fill: #ff5c85; stroke: #ff5c85; }
+    #figure path:only-child { stroke: none; }
+    #figure .ring { fill: none; stroke: #ffd166; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+    #figure .inset { fill: none; stroke: rgba(255,255,255,0.4); stroke-width: 1; vector-effect: non-scaling-stroke; }
+    #zoom-btn {
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      padding: 8px 14px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background: #2b3a5e;
+      border: 1px solid rgba(255,255,255,0.35);
+      border-radius: 999px;
+    }
+
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .choice {
+      min-height: 76px;
+      padding: 12px 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      background: rgba(255,255,255,0.1);
+      border: 2px solid rgba(255,255,255,0.2);
+      border-radius: 18px;
+    }
+    .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.correct { opacity: 1; background: #047857; border-color: #06d6a0; }
+    .choice.wrong { opacity: 1; background: #b4234b; border-color: #ff7b9c; }
+
+    /* ── 手書き ── */
+    #slots { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 1.6rem; font-weight: 800; }
+    .slot { width: 60px; height: 60px; padding: 0; background: #fff; border: 3px solid transparent; border-radius: 12px; overflow: hidden; }
+    .slot canvas { display: block; width: 100%; height: 100%; }
+    .slot.current { border-color: #ffd166; }
+    .slot.correct { border-color: #06d6a0; }
+    .slot.wrong { border-color: #ff5c85; }
+    #pad-area { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
+    #pad {
+      width: min(100%, 300px);
+      aspect-ratio: 1;
+      border-radius: 20px;
+      background:
+        linear-gradient(#d9dee8, #d9dee8) center / 1px 100% no-repeat,
+        linear-gradient(#d9dee8, #d9dee8) center / 100% 1px no-repeat,
+        #fff;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .tools { display: flex; gap: 8px; width: 100%; }
+    .tools button {
+      flex: 1;
+      padding: 12px 4px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.25);
+      border-radius: 12px;
+    }
+    .tools button:disabled, #write-btn:disabled { opacity: 0.4; cursor: default; }
+
+    #feedback { min-height: 3.6em; text-align: center; line-height: 1.7; }
+    #feedback strong { font-size: 1.2rem; }
+
+    /* ── 結果 ── */
+    #result-screen { justify-content: center; gap: 20px; }
+    #result-summary { text-align: center; }
+    #result-score { font-size: 3rem; font-weight: 900; color: #ffd166; }
+    #mistakes h2 { font-size: 1rem; margin-bottom: 10px; }
+    #mistakes ul { list-style: none; border-radius: 16px; background: rgba(255,255,255,0.07); padding: 4px 16px; }
+    #mistakes li { padding: 12px 0; line-height: 1.5; }
+    #mistakes li + li { border-top: 1px solid rgba(255,255,255,0.12); }
+    #mistakes small { display: block; }
+
+    #next-btn:not(.show) { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <main id="top-screen" class="screen show">
+    <header>
+      <div class="logo" aria-hidden="true">🗾</div>
+      <h1>The都道府県</h1>
+      <p class="muted">47都道府県の名前・形・場所と県庁所在地を覚えよう</p>
+    </header>
+
+    <fieldset>
+      <legend>出題形式</legend>
+      <div class="options grid">
+        <label><input type="radio" name="mode" value="toCapital" checked><span>都道府県名<br>→ 県庁所在地</span></label>
+        <label><input type="radio" name="mode" value="toPref"><span>県庁所在地<br>→ 都道府県名</span></label>
+        <label><input type="radio" name="mode" value="map"><span>白地図<br>→ 都道府県名</span></label>
+        <label><input type="radio" name="mode" value="shape"><span>都道府県の形<br>→ 都道府県名</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>回答方法</legend>
+      <div class="options">
+        <label><input type="radio" name="method" value="choice" checked><span>4択</span></label>
+        <label><input type="radio" name="method" value="write"><span>✍️ 手書き</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>問題数</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+        <label><input type="radio" name="count" value="47"><span>全47問</span></label>
+      </div>
+    </fieldset>
+
+    <div>
+      <p id="best"></p>
+      <button id="start-btn" class="primary-btn">スタート</button>
+    </div>
+    <small class="muted credit">地図データ：地球地図日本（国土地理院）を加工して作成</small>
+  </main>
+
+  <main id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button id="quit-btn">← やめる</button>
+      <span id="progress-text"></span>
+      <span>正解 <span id="score">0</span></span>
+    </div>
+    <div id="progress-track"><div id="progress-bar"></div></div>
+
+    <div id="question-card">
+      <h2 id="question"></h2>
+      <div id="figure" hidden></div>
+      <button id="zoom-btn" hidden></button>
+      <p id="prompt" class="muted"></p>
+    </div>
+
+    <div id="choices"></div>
+
+    <div id="writer" hidden>
+      <div id="slots"></div>
+      <div id="pad-area">
+        <canvas id="pad" width="600" height="600" aria-label="手書き入力欄"></canvas>
+        <div class="tools">
+          <button id="undo-btn">一画戻す</button>
+          <button id="clear-btn">消す</button>
+          <button id="giveup-btn">わからない</button>
+        </div>
+        <button id="write-btn" class="primary-btn"></button>
+      </div>
+    </div>
+
+    <div id="feedback" role="status"></div>
+    <button id="override-btn" class="secondary-btn" hidden>正しく書けていたので正解にする</button>
+    <button id="next-btn" class="primary-btn">次の問題へ</button>
+  </main>
+
+  <main id="result-screen" class="screen">
+    <div id="result-summary">
+      <h1 id="result-title"></h1>
+      <div id="result-score"></div>
+      <p id="result-note" class="muted"></p>
+    </div>
+    <section id="mistakes">
+      <h2>間違えた問題</h2>
+      <ul id="mistake-list"></ul>
+    </section>
+    <button id="review-btn" class="primary-btn">間違えた問題だけもう一度</button>
+    <button id="retry-btn" class="primary-btn">もう一度挑戦</button>
+    <button id="home-btn" class="secondary-btn">トップへ戻る</button>
+  </main>
+
+  <script src="map-data.js"></script>
+  <script src="kanji-model.js"></script>
+  <script>
+    // [都道府県名, よみ, 都道府県庁所在地, よみ, 選択肢に混ぜる同じ都道府県の他の都市]
+    // 地方ごとにまとめ、選択肢に近隣の県を混ぜるために使う
+    const REGIONS = [
+      [ // 北海道・東北
+        ['北海道', 'ほっかいどう', '札幌市', 'さっぽろし', '函館市 旭川市 釧路市 帯広市 小樽市'],
+        ['青森県', 'あおもりけん', '青森市', 'あおもりし', '八戸市 弘前市 十和田市'],
+        ['岩手県', 'いわてけん', '盛岡市', 'もりおかし', '一関市 奥州市 花巻市'],
+        ['宮城県', 'みやぎけん', '仙台市', 'せんだいし', '石巻市 大崎市 気仙沼市'],
+        ['秋田県', 'あきたけん', '秋田市', 'あきたし', '横手市 大仙市 能代市'],
+        ['山形県', 'やまがたけん', '山形市', 'やまがたし', '鶴岡市 酒田市 米沢市'],
+        ['福島県', 'ふくしまけん', '福島市', 'ふくしまし', '郡山市 いわき市 会津若松市'],
+      ],
+      [ // 関東
+        ['茨城県', 'いばらきけん', '水戸市', 'みとし', 'つくば市 日立市 土浦市'],
+        ['栃木県', 'とちぎけん', '宇都宮市', 'うつのみやし', '小山市 足利市 日光市'],
+        ['群馬県', 'ぐんまけん', '前橋市', 'まえばしし', '高崎市 太田市 伊勢崎市'],
+        ['埼玉県', 'さいたまけん', 'さいたま市', 'さいたまし', '川口市 川越市 所沢市'],
+        ['千葉県', 'ちばけん', '千葉市', 'ちばし', '船橋市 松戸市 柏市'],
+        ['東京都', 'とうきょうと', '新宿区', 'しんじゅくく', '千代田区 渋谷区 港区 八王子市'],
+        ['神奈川県', 'かながわけん', '横浜市', 'よこはまし', '川崎市 相模原市 横須賀市 鎌倉市'],
+      ],
+      [ // 中部
+        ['新潟県', 'にいがたけん', '新潟市', 'にいがたし', '長岡市 上越市 佐渡市'],
+        ['富山県', 'とやまけん', '富山市', 'とやまし', '高岡市 射水市 氷見市'],
+        ['石川県', 'いしかわけん', '金沢市', 'かなざわし', '小松市 白山市 七尾市 加賀市'],
+        ['福井県', 'ふくいけん', '福井市', 'ふくいし', '敦賀市 坂井市 鯖江市'],
+        ['山梨県', 'やまなしけん', '甲府市', 'こうふし', '甲斐市 富士吉田市 笛吹市'],
+        ['長野県', 'ながのけん', '長野市', 'ながのし', '松本市 上田市 諏訪市'],
+        ['岐阜県', 'ぎふけん', '岐阜市', 'ぎふし', '大垣市 各務原市 高山市'],
+        ['静岡県', 'しずおかけん', '静岡市', 'しずおかし', '浜松市 沼津市 富士市'],
+        ['愛知県', 'あいちけん', '名古屋市', 'なごやし', '豊田市 豊橋市 岡崎市 一宮市'],
+      ],
+      [ // 近畿
+        ['三重県', 'みえけん', '津市', 'つし', '四日市市 鈴鹿市 伊勢市 松阪市'],
+        ['滋賀県', 'しがけん', '大津市', 'おおつし', '草津市 彦根市 長浜市'],
+        ['京都府', 'きょうとふ', '京都市', 'きょうとし', '宇治市 舞鶴市 亀岡市'],
+        ['大阪府', 'おおさかふ', '大阪市', 'おおさかし', '堺市 東大阪市 豊中市'],
+        ['兵庫県', 'ひょうごけん', '神戸市', 'こうべし', '姫路市 西宮市 尼崎市 明石市'],
+        ['奈良県', 'ならけん', '奈良市', 'ならし', '橿原市 生駒市 大和郡山市'],
+        ['和歌山県', 'わかやまけん', '和歌山市', 'わかやまし', '田辺市 橋本市 紀の川市'],
+      ],
+      [ // 中国・四国
+        ['鳥取県', 'とっとりけん', '鳥取市', 'とっとりし', '米子市 倉吉市 境港市'],
+        ['島根県', 'しまねけん', '松江市', 'まつえし', '出雲市 浜田市 益田市'],
+        ['岡山県', 'おかやまけん', '岡山市', 'おかやまし', '倉敷市 津山市 総社市'],
+        ['広島県', 'ひろしまけん', '広島市', 'ひろしまし', '福山市 呉市 尾道市'],
+        ['山口県', 'やまぐちけん', '山口市', 'やまぐちし', '下関市 宇部市 周南市 岩国市'],
+        ['徳島県', 'とくしまけん', '徳島市', 'とくしまし', '鳴門市 阿南市 吉野川市'],
+        ['香川県', 'かがわけん', '高松市', 'たかまつし', '丸亀市 坂出市 三豊市'],
+        ['愛媛県', 'えひめけん', '松山市', 'まつやまし', '今治市 新居浜市 西条市 宇和島市'],
+        ['高知県', 'こうちけん', '高知市', 'こうちし', '四万十市 南国市 土佐市'],
+      ],
+      [ // 九州・沖縄
+        ['福岡県', 'ふくおかけん', '福岡市', 'ふくおかし', '北九州市 久留米市 飯塚市'],
+        ['佐賀県', 'さがけん', '佐賀市', 'さがし', '唐津市 鳥栖市 伊万里市'],
+        ['長崎県', 'ながさきけん', '長崎市', 'ながさきし', '佐世保市 諫早市 大村市'],
+        ['熊本県', 'くまもとけん', '熊本市', 'くまもとし', '八代市 天草市 玉名市'],
+        ['大分県', 'おおいたけん', '大分市', 'おおいたし', '別府市 中津市 日田市'],
+        ['宮崎県', 'みやざきけん', '宮崎市', 'みやざきし', '都城市 延岡市 日向市'],
+        ['鹿児島県', 'かごしまけん', '鹿児島市', 'かごしまし', '霧島市 鹿屋市 薩摩川内市'],
+        ['沖縄県', 'おきなわけん', '那覇市', 'なはし', '沖縄市 うるま市 浦添市 宜野湾市'],
+      ],
+    ];
+
+    const PREFS = REGIONS.flatMap((region, regionId) =>
+      region.map(([pref, prefKana, capital, capitalKana, cities]) =>
+        ({ pref, prefKana, capital, capitalKana, cities: cities.split(' '), regionId })));
+
+    const MODES = {
+      toCapital: { ask: 'pref',    answer: 'capital', prompt: '都道府県庁所在地はどこ？' },
+      toPref:    { ask: 'capital', answer: 'pref',    prompt: 'どの都道府県の都道府県庁所在地？' },
+      map:       { figure: 'map',   answer: 'pref',   prompt: '色のついた都道府県はどこ？' },
+      shape:     { figure: 'shape', answer: 'pref',   prompt: 'この形の都道府県はどこ？' },
+    };
+
+    const $ = id => document.getElementById(id);
+
+    let mode = 'toCapital';
+    let method = 'choice';
+    let questions = [];
+    let index = 0;
+    let score = 0;
+    let mistakes = [];
+    let isReview = false;
+
+    function shuffle(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
+    const bestKey = (m, count, how) => `prefquiz_best_${m}_${count}${how === 'write' ? '_write' : ''}`;
+    const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    function showTop() {
+      const count = selected('count');
+      const best = getBest(bestKey(selected('mode'), count, selected('method')));
+      $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
+      showScreen('top-screen');
+    }
+
+    function startNew() {
+      mode = selected('mode');
+      method = selected('method');
+      startQuiz(shuffle(PREFS).slice(0, Number(selected('count'))), false);
+    }
+
+    function startQuiz(list, review) {
+      questions = list;
+      isReview = review;
+      index = 0;
+      score = 0;
+      mistakes = [];
+      showScreen('quiz-screen');
+      showQuestion();
+    }
+
+    // 県庁所在地を選ぶとき: 同じ都道府県の他の都市を2つ、近隣の県庁所在地を1つ混ぜる
+    // 都道府県を選ぶとき（白地図・形を含む）: 同じ地方の都道府県を3つ混ぜる
+    function makeChoices(q) {
+      const near = shuffle(PREFS.filter(p => p !== q && p.regionId === q.regionId));
+      return shuffle(mode === 'toCapital'
+        ? [q.capital, ...shuffle(q.cities).slice(0, 2), near[0].capital]
+        : [q.pref, ...near.slice(0, 3).map(p => p.pref)]);
+    }
+
+    function showQuestion() {
+      const q = questions[index];
+      const { ask, figure, prompt } = MODES[mode];
+
+      $('progress-text').textContent = `${index + 1} / ${questions.length}`;
+      $('progress-bar').style.width = `${index / questions.length * 100}%`;
+      $('score').textContent = score;
+      $('question').hidden = Boolean(figure);
+      $('question').textContent = figure ? '' : q[ask];
+      $('figure').hidden = !figure;
+      $('question-card').classList.toggle('with-figure', Boolean(figure));
+      $('quiz-screen').classList.toggle('writing', method === 'write');
+      showFigure(q, figure);
+      $('prompt').textContent = prompt;
+      $('feedback').replaceChildren();
+      $('override-btn').hidden = true;
+      $('next-btn').classList.remove('show');
+      $('next-btn').textContent = index + 1 < questions.length ? '次の問題へ' : '結果を見る';
+
+      $('choices').hidden = method === 'write';
+      $('writer').hidden = method !== 'write';
+      if (method === 'write') startWriting(q);
+      else showChoices(q);
+    }
+
+    /* ── 地図と形の表示 ── */
+    // 地図は map-data.js の座標（約0.1km単位）のまま SVG に描き、viewBox で見える範囲を決める
+    const OKINAWA_INSET = [1600, 4500, 4000, 4000];  // 沖縄県を別枠で示す範囲 [x, y, 幅, 高さ]
+    let toggleZoom = null;
+
+    function svgNode(name, attrs) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      return node;
+    }
+
+    // 要素が中央に収まる正方形の表示範囲
+    function boxAround({ x, y, width, height }, scale) {
+      const size = Math.max(width, height) * scale;
+      return [x + width / 2 - size / 2, y + height / 2 - size / 2, size, size].join(' ');
+    }
+
+    function showFigure(q, figure) {
+      $('figure').replaceChildren();
+      $('zoom-btn').hidden = figure !== 'map';
+      if (!figure) return;
+
+      const { map, shape } = window.JAPAN_MAP;
+      const svg = svgNode('svg', { role: 'img', 'aria-label': figure === 'map' ? '日本の白地図' : '都道府県の形' });
+      $('figure').append(svg);
+
+      if (figure === 'shape') {
+        const path = svgNode('path', { d: shape[q.pref] || map[q.pref] });
+        svg.append(path);
+        svg.setAttribute('viewBox', boxAround(path.getBBox(), 1.06));
+        return;
+      }
+
+      const group = svgNode('g', {});
+      svg.append(group);
+      PREFS.filter(p => p !== q).forEach(p => group.append(svgNode('path', { d: map[p.pref] })));
+      const target = svgNode('path', { d: map[q.pref], class: 'target' });
+      group.append(target);  // 県境の線が隠れないよう最後に描く
+      const [x, y, width, height] = OKINAWA_INSET;
+      group.append(svgNode('rect', { x, y, width, height, class: 'inset' }));
+
+      const all = group.getBBox();
+      // 離島を除いた本土部分（最初の図形）を基準に、拡大範囲と丸の位置を決める
+      const mainland = svgNode('path', { d: map[q.pref].split('z')[0] + 'z' });
+      group.append(mainland);
+      const box = mainland.getBBox();
+      mainland.remove();
+      const wide = boxAround(all, 1.02);
+      // 近隣の県との位置関係が分かる程度に拡大する
+      const close = boxAround(box, Math.max(2.4, 2600 / Math.max(box.width, box.height)));
+      // 小さい県は全体図で見落としやすいので丸で囲む
+      const ring = svgNode('circle', {
+        cx: box.x + box.width / 2, cy: box.y + box.height / 2,
+        r: Math.max(box.width, box.height) * 0.75, class: 'ring',
+      });
+      if (q.pref === '沖縄県' || Math.max(box.width, box.height) < all.width * 0.09) svg.append(ring);
+
+      let zoomed = true;
+      toggleZoom = () => {
+        zoomed = !zoomed;
+        svg.setAttribute('viewBox', zoomed ? close : wide);
+        ring.style.display = zoomed ? 'none' : '';
+        $('zoom-btn').textContent = zoomed ? '全体' : '🔍 拡大';
+      };
+      toggleZoom();
+    }
+
+    function showChoices(q) {
+      const correct = q[MODES[mode].answer];
+      $('choices').replaceChildren(...makeChoices(q).map(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = choice;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach(b => {
+            b.disabled = true;
+            if (b.textContent === correct) b.classList.add('correct');
+          });
+          if (choice !== correct) btn.classList.add('wrong');
+          finishQuestion(choice === correct);
+        });
+        return btn;
+      }));
+    }
+
+    function finishQuestion(isCorrect, note = '') {
+      const q = questions[index];
+      if (isCorrect) score++;
+      else mistakes.push(q);
+      $('score').textContent = score;
+      showFeedback(isCorrect, note);
+      $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('next-btn').classList.add('show');
+      $('next-btn').focus();
+    }
+
+    function showFeedback(isCorrect, note) {
+      const q = questions[index];
+      const verdict = document.createElement('strong');
+      verdict.textContent = isCorrect ? '⭕ 正解！' : '❌ 不正解…';
+      const lines = [`${q.pref}（${q.prefKana}）― ${q.capital}（${q.capitalKana}）`];
+      if (q.pref === '東京都') lines.push('※「東京」と表記されることもあります');
+      if (note) lines.push(note);
+      $('feedback').replaceChildren(verdict, ...lines.map(text => {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div;
+      }));
+    }
+
+    /* ── 手書き入力 ── */
+    // strokes[文字の位置] = [線, …]、線 = [[x, y], …]（座標は 0〜1）
+    let strokes = [];
+    let slot = 0;
+    let drawing = null;
+    const pad = $('pad');
+
+    function drawInk(canvas, ink, lineWidth) {
+      const ctx = canvas.getContext('2d');
+      const size = canvas.width;
+      ctx.clearRect(0, 0, size, size);
+      ctx.lineWidth = lineWidth * size;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#1a1a2e';
+      ink.forEach(line => {
+        ctx.beginPath();
+        ctx.moveTo(line[0][0] * size, line[0][1] * size);
+        line.forEach(([x, y]) => ctx.lineTo(x * size, y * size));
+        ctx.stroke();
+      });
+    }
+
+    // 末尾の「市・区・都・道・府・県」は書かなくてよい
+    function writtenAnswers(q) {
+      const answers = [q[MODES[mode].answer].slice(0, -1)];
+      if (mode === 'toCapital' && q.pref === '東京都') answers.push('東京');
+      return answers;
+    }
+
+    function startWriting(q) {
+      const answer = q[MODES[mode].answer];
+      strokes = Array.from({ length: answer.length - 1 }, () => []);
+      slot = 0;
+      drawing = null;
+      $('slots').replaceChildren(...strokes.map((_, i) => {
+        const btn = document.createElement('button');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 120;
+        btn.className = 'slot';
+        btn.setAttribute('aria-label', `${i + 1}文字目`);
+        btn.append(canvas);
+        btn.addEventListener('click', () => { slot = i; refreshWriter(); });
+        return btn;
+      }), answer.slice(-1));
+      $('pad-area').hidden = false;
+      refreshWriter();
+    }
+
+    function refreshWriter() {
+      drawInk(pad, strokes[slot], 0.03);
+      document.querySelectorAll('.slot').forEach((btn, i) => {
+        btn.classList.toggle('current', i === slot);
+        drawInk(btn.firstChild, strokes[i], 0.05);
+      });
+      const empty = strokes[slot].length === 0;
+      const rest = strokes.some((ink, i) => i !== slot && ink.length === 0);
+      $('undo-btn').disabled = $('clear-btn').disabled = $('write-btn').disabled = empty;
+      $('write-btn').textContent = rest ? '次の文字へ' : '判定する';
+    }
+
+    function padPoint(e) {
+      const box = pad.getBoundingClientRect();
+      return [(e.clientX - box.left) / box.width, (e.clientY - box.top) / box.height];
+    }
+
+    pad.addEventListener('pointerdown', e => {
+      if (drawing || e.button !== 0) return;
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      drawing = { id: e.pointerId, line: [padPoint(e)] };
+      strokes[slot].push(drawing.line);
+      refreshWriter();
+    });
+    pad.addEventListener('pointermove', e => {
+      if (!drawing || e.pointerId !== drawing.id) return;
+      drawing.line.push(padPoint(e));
+      drawInk(pad, strokes[slot], 0.03);
+    });
+    ['pointerup', 'pointercancel'].forEach(type => pad.addEventListener(type, e => {
+      if (!drawing || e.pointerId !== drawing.id) return;
+      drawing = null;
+      refreshWriter();
+    }));
+
+    function submitWriting() {
+      const empty = strokes.findIndex(ink => ink.length === 0);
+      if (empty >= 0) {
+        slot = empty;
+        refreshWriter();
+        return;
+      }
+      const results = strokes.map(recognize);
+      const answers = writtenAnswers(questions[index]);
+      const matched = answers.find(a => [...a].every((ch, i) => matches(results[i], ch)));
+      const target = matched || answers[0];
+      closeWriter([...target].map((ch, i) => matches(results[i], ch)));
+      if (matched) finishQuestion(true);
+      else {
+        finishQuestion(false, `読み取り結果：${results.map((res, i) => matches(res, target[i]) ? target[i] : res.best).join('')}`);
+        $('override-btn').hidden = false;
+      }
+    }
+
+    function giveUp() {
+      closeWriter([]);
+      finishQuestion(false);
+    }
+
+    function closeWriter(marks) {
+      $('pad-area').hidden = true;
+      document.querySelectorAll('.slot').forEach((btn, i) => {
+        btn.disabled = true;
+        btn.classList.remove('current');
+        if (i in marks) btn.classList.add(marks[i] ? 'correct' : 'wrong');
+      });
+    }
+
+    // 読み取りを誤ったときに、自己申告で正解に直す
+    function overrideResult() {
+      mistakes.pop();
+      score++;
+      $('score').textContent = score;
+      $('override-btn').hidden = true;
+      showFeedback(true, '');
+      $('next-btn').focus();
+    }
+
+    /* ── 手書き文字の画像認識 ── */
+    // 書いた字を 64x64 の画像にし、線の向きの分布 (8方向 x 8x8マス) から文字を分類する。
+    // 計算は tools/train_kanji_model.c と一致させること。
+    const IMG = 64;
+    const MATCH_GAP = 1.5;  // 1位とのスコア差がこれ以内なら、書けていると判定する
+    let model = null;
+
+    function loadModel() {
+      const m = window.KANJI_MODEL;
+      const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer;
+      const floats = text => new Float32Array(bytes(text));
+      return {
+        chars: [...m.chars], hidden: m.hidden,
+        w1: new Int8Array(bytes(m.w1)), s1: floats(m.w1Scale), b1: floats(m.b1),
+        w2: new Int8Array(bytes(m.w2)), s2: floats(m.w2Scale), b2: floats(m.b2),
+      };
+    }
+
+    // 位置と大きさをそろえて画像にする
+    function renderInk(ink) {
+      const points = ink.flat().map(([x, y]) => [x * 96, y * 96]);
+      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+      const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1), long = Math.max(w, h);
+      const kx = 56 * Math.sqrt(w / long) / w, ky = 56 * Math.sqrt(h / long) / h;
+      const fit = ([x, y]) => [
+        ((x * 96 - (x0 + x1) / 2) * kx + IMG / 2) / IMG,
+        ((y * 96 - (y0 + y1) / 2) * ky + IMG / 2) / IMG,
+      ];
+      const canvas = document.createElement('canvas');
+      canvas.width = canvas.height = IMG;
+      const ctx = canvas.getContext('2d', { willReadFrequently: true });
+      drawInk(canvas, ink.map(line => line.map(fit)), 3 / IMG);
+      const rgba = ctx.getImageData(0, 0, IMG, IMG).data;
+      return Float32Array.from({ length: IMG * IMG }, (_, i) => rgba[i * 4 + 3] / 255);
+    }
+
+    function extractFeatures(im) {
+      const N = IMG, blur = new Float32Array(N * N), out = new Float32Array(512);
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        const i = y * N + x;
+        blur[i] = (4 * im[i] + 2 * (im[i - 1] + im[i + 1] + im[i - N] + im[i + N])
+          + im[i - N - 1] + im[i - N + 1] + im[i + N - 1] + im[i + N + 1]) / 16;
+      }
+      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
+        const i = y * N + x, b = blur;
+        const gx = b[i - N + 1] + 2 * b[i + 1] + b[i + N + 1] - b[i - N - 1] - 2 * b[i - 1] - b[i + N - 1];
+        const gy = b[i + N - 1] + 2 * b[i + N] + b[i + N + 1] - b[i - N - 1] - 2 * b[i - N] - b[i - N + 1];
+        const mag = Math.hypot(gx, gy);
+        if (mag < 1e-4) continue;
+        let angle = Math.atan2(gy, gx) * 4 / Math.PI;
+        if (angle < 0) angle += 8;
+        const d = Math.floor(angle), fd = angle - d;
+        const cx = (x + 0.5) / 8 - 0.5, cy = (y + 0.5) / 8 - 0.5;
+        const ix = Math.floor(cx), iy = Math.floor(cy);
+        for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) {
+          const X = ix + k, Y = iy + j;
+          if (X < 0 || Y < 0 || X > 7 || Y > 7) continue;
+          const weight = mag * (k ? cx - ix : 1 - cx + ix) * (j ? cy - iy : 1 - cy + iy);
+          const cell = (Y * 8 + X) * 8;
+          out[cell + d % 8] += weight * (1 - fd);
+          out[cell + (d + 1) % 8] += weight * fd;
+        }
+      }
+      const scale = 16 / Math.sqrt(out.reduce((sum, v) => sum + v, 0) + 1e-6);
+      return out.map(v => Math.sqrt(v) * scale);
+    }
+
+    function dense(input, weights, scales, biases) {
+      const n = input.length;
+      return biases.map((bias, row) => {
+        let sum = 0;
+        for (let i = 0, w = row * n; i < n; i++, w++) sum += weights[w] * input[i];
+        return sum * scales[row] + bias;
+      });
+    }
+
+    function recognize(ink) {
+      model ||= loadModel();
+      const hidden = dense(extractFeatures(renderInk(ink)), model.w1, model.s1, model.b1).map(v => Math.max(0, v));
+      const scores = dense(hidden, model.w2, model.s2, model.b2);
+      const max = scores.reduce((a, b) => Math.max(a, b));
+      return { scores, max, best: model.chars[scores.indexOf(max)] };
+    }
+
+    function matches(result, ch) {
+      return result.max - result.scores[model.chars.indexOf(ch)] <= MATCH_GAP;
+    }
+
+    function next() {
+      index++;
+      if (index < questions.length) showQuestion();
+      else showResult();
+    }
+
+    function showResult() {
+      const total = questions.length;
+      let isNewBest = false;
+
+      // 復習は問題が限られるため、ベストスコアの対象にしない
+      if (!isReview) {
+        const key = bestKey(mode, total, method);
+        isNewBest = score > getBest(key);
+        if (isNewBest) localStorage.setItem(key, score);
+      }
+
+      $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
+      $('result-score').textContent = `${score} / ${total}`;
+      $('result-note').textContent =
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}`;
+
+      $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
+      $('mistake-list').replaceChildren(...mistakes.map(q => {
+        const li = document.createElement('li');
+        const kana = document.createElement('small');
+        kana.className = 'muted';
+        kana.textContent = `${q.prefKana} ― ${q.capitalKana}`;
+        li.append(`${q.pref} ― ${q.capital}`, kana);
+        return li;
+      }));
+      showScreen('result-screen');
+    }
+
+    $('start-btn').addEventListener('click', startNew);
+    $('retry-btn').addEventListener('click', startNew);
+    $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
+    $('next-btn').addEventListener('click', next);
+    $('zoom-btn').addEventListener('click', () => toggleZoom());
+    $('undo-btn').addEventListener('click', () => { strokes[slot].pop(); refreshWriter(); });
+    $('clear-btn').addEventListener('click', () => { strokes[slot] = []; refreshWriter(); });
+    $('giveup-btn').addEventListener('click', giveUp);
+    $('write-btn').addEventListener('click', submitWriting);
+    $('override-btn').addEventListener('click', overrideResult);
+    $('quit-btn').addEventListener('click', showTop);
+    $('home-btn').addEventListener('click', showTop);
+    document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
+
+    // 数字キー 1〜4 でも回答できる
+    document.addEventListener('keydown', e => {
+      if (method !== 'choice' || !$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
+    });
+
+    showTop();
+  </script>
+</body>
+</html>
