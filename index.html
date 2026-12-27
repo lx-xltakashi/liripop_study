@@ -98,6 +98,12 @@
 
     .credit { text-align: center; font-size: min(0.68rem, 3.2vw); }
 
+    /* ── 続きから ── */
+    #resume-screen { justify-content: center; gap: 12px; }
+    #resume-card { padding: 20px 16px; margin-bottom: 8px; text-align: center; line-height: 1.7; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+    #resume-card h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    #resume-position { color: var(--accent); font-weight: 700; }
+
     /* ── クイズ ── */
     #quiz-screen { gap: 10px; }  /* 手書き欄と図の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
     .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
@@ -265,6 +271,17 @@
       <button id="start-btn" class="primary-btn">スタート</button>
     </div>
     <small class="muted credit">地図データ：地球地図日本（国土地理院）を加工して作成</small>
+  </main>
+
+  <main id="resume-screen" class="screen">
+    <div id="resume-card">
+      <h1>途中のクイズがあります</h1>
+      <p id="resume-settings" class="muted"></p>
+      <p id="resume-position"></p>
+    </div>
+    <button id="resume-btn" class="primary-btn">続きから</button>
+    <button id="restart-btn" class="secondary-btn">はじめから</button>
+    <button id="discard-btn" class="secondary-btn">トップへ戻る</button>
   </main>
 
   <main id="quiz-screen" class="screen">
@@ -474,6 +491,81 @@
       startQuiz(shuffle(prefs).slice(0, count), false);
     }
 
+    /* ── 途中経過の保存 ── */
+    // ブラウザの「戻る」やリロードで離れても再開できるよう、出題・回答・ヒントのたびに保存する
+    const PROGRESS_KEY = 'prefquiz_progress';
+
+    // nextIndex: 再開する問題の位置（回答済みなら次の問題。全問回答済みなら問題数と同じ）
+    function saveProgress(nextIndex) {
+      const names = list => list.map(q => q.pref);
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        mode, method, areaKey, count: selected('count'), isReview, score, hintsUsed,
+        index: nextIndex,
+        hintLevel: nextIndex === index ? hintLevel : 0,
+        questions: names(questions),
+        mistakes: names(mistakes),
+      }));
+    }
+
+    const clearProgress = () => localStorage.removeItem(PROGRESS_KEY);
+
+    // 保存データがない、または壊れているときは null
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        const find = names => names.map(name => {
+          const q = PREFS.find(p => p.pref === name);
+          if (!q) throw new Error(`不明な都道府県: ${name}`);
+          return q;
+        });
+        return saved && { ...saved, questions: find(saved.questions), mistakes: find(saved.mistakes) };
+      } catch {
+        clearProgress();
+        return null;
+      }
+    }
+
+    function showResume(saved) {
+      // トップ画面の設定も保存時のものに戻す（「はじめから」「もう一度挑戦」で使う）
+      ['mode', 'method', 'count'].forEach(name => {
+        document.querySelector(`input[name="${name}"][value="${saved[name]}"]`).checked = true;
+      });
+      const ids = saved.areaKey.split('-');
+      regionInputs.forEach(i => { i.checked = ids.includes(i.value); });
+      syncAreas();
+      ({ mode, method, areaKey } = saved);
+
+      const label = input => input.nextElementSibling.textContent;
+      const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(label).join('、');
+      const total = saved.questions.length;
+      $('resume-settings').replaceChildren(
+        checked('mode'), document.createElement('br'),
+        `${checked('area')}／${checked('method')}${saved.isReview ? '／復習' : ''}`);
+      $('resume-position').textContent =
+        `${saved.index < total ? `${saved.index + 1}問目から` : '回答済み'}（全${total}問・正解${saved.score}）`;
+
+      $('resume-btn').onclick = () => {
+        ({ questions, mistakes, index, score, hintsUsed, isReview } = saved);
+        if (index >= questions.length) {
+          showResult();
+          return;
+        }
+        showScreen('quiz-screen');
+        showQuestion(saved.hintLevel);
+      };
+      $('restart-btn').onclick = () => {
+        if (saved.isReview) startQuiz(shuffle(saved.questions), true);
+        else startNew();
+      };
+      showScreen('resume-screen');
+    }
+
+    // 自分でクイズをやめたときは、途中経過を残さない
+    function quitToTop() {
+      clearProgress();
+      showTop();
+    }
+
     function startQuiz(list, review) {
       questions = list;
       isReview = review;
@@ -494,7 +586,8 @@
         : [q.pref, ...near.slice(0, 3).map(p => p.pref)]);
     }
 
-    function showQuestion() {
+    // usedHints: 再開した問題で、すでに使っていたヒントの回数
+    function showQuestion(usedHints = 0) {
       const q = questions[index];
       const { ask, figure, prompt } = MODES[mode];
 
@@ -521,6 +614,8 @@
       $('writer').hidden = method !== 'write';
       if (method === 'write') startWriting(q);
       else showChoices(q);
+      for (let i = 0; i < usedHints; i++) applyHint();
+      saveProgress(index);
     }
 
     /* ── 地図と形の表示 ── */
@@ -609,11 +704,10 @@
     }
 
     // 4択: 間違いの選択肢を2つ消す。手書き: 1回目は最初の1文字、2回目はよみ全体を見せる
-    function useHint() {
+    function applyHint() {
       const q = questions[index];
       const { answer } = MODES[mode];
       hintLevel++;
-      hintsUsed++;
       if (method === 'choice') {
         const wrong = [...document.querySelectorAll('.choice')].filter(b => b.textContent !== q[answer]);
         shuffle(wrong).slice(0, 2).forEach(b => {
@@ -629,6 +723,12 @@
       $('write-hint-btn').disabled = hintLevel === 2;
     }
 
+    function useHint() {
+      hintsUsed++;
+      applyHint();
+      saveProgress(index);
+    }
+
     function finishQuestion(isCorrect, note = '') {
       const q = questions[index];
       if (isCorrect) score++;
@@ -637,6 +737,7 @@
       showFeedback(isCorrect, note);
       $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
       $('hint-btn').hidden = true;
+      saveProgress(index + 1);
       $('next-btn').classList.add('show');
       $('next-btn').focus();
     }
@@ -781,6 +882,7 @@
       score++;
       $('score').textContent = score;
       $('override-btn').hidden = true;
+      saveProgress(index + 1);
       showFeedback(true, '');
       $('next-btn').focus();
     }
@@ -881,6 +983,7 @@
     }
 
     function showResult() {
+      clearProgress();
       const total = questions.length;
       let isNewBest = false;
 
@@ -920,7 +1023,8 @@
     $('giveup-btn').addEventListener('click', giveUp);
     $('write-btn').addEventListener('click', submitWriting);
     $('override-btn').addEventListener('click', overrideResult);
-    $('quit-btn').addEventListener('click', showTop);
+    $('quit-btn').addEventListener('click', quitToTop);
+    $('discard-btn').addEventListener('click', quitToTop);
     $('home-btn').addEventListener('click', showTop);
     areaInputs.forEach(i => i.addEventListener('change', () => syncAreas(i)));
     document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
@@ -932,7 +1036,9 @@
     });
 
     syncAreas();  // ブラウザが前回の選択を復元した場合に備える
-    showTop();
+    const savedProgress = loadProgress();
+    if (savedProgress) showResume(savedProgress);
+    else showTop();
   </script>
 </body>
 </html>
