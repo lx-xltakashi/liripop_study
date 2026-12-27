@@ -37,7 +37,7 @@
       max-width: 480px;
       min-height: 100dvh;
       margin: 0 auto;
-      padding: 24px;
+      padding: 10px 20px 12px;
     }
     .screen.show { display: flex; }
 
@@ -45,8 +45,8 @@
 
     .primary-btn, .secondary-btn {
       width: 100%;
-      padding: 18px;
-      border-radius: 18px;
+      padding: 12px;
+      border-radius: 16px;
       font-size: 1.2rem;
       font-weight: 800;
     }
@@ -54,16 +54,16 @@
     .secondary-btn { background: var(--card); border: 1px solid var(--line); }
 
     /* ── トップ ── */
-    #top-screen { justify-content: center; gap: 22px; }
+    #top-screen { gap: 14px; }
     #top-screen header { text-align: center; }
-    #top-screen .logo { font-size: 3.4rem; }
-    #top-screen h1 { font-size: 2.1rem; font-weight: 900; margin: 8px 0; }
+    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .options span { padding: 11px 6px; }
 
     fieldset { border: none; }
-    legend { font-size: 0.9rem; font-weight: 700; margin-bottom: 10px; }
+    legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
     .options { display: flex; gap: 10px; }
     .options.grid { display: grid; grid-template-columns: 1fr 1fr; }
-    .options.grid span { padding: 12px 6px; line-height: 1.5; }
+    .options.grid span { line-height: 1.4; }
     .options label { flex: 1; cursor: pointer; }
     .options input { position: absolute; opacity: 0; }
     .options span {
@@ -76,31 +76,33 @@
       border-radius: 16px;
     }
     .options input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
-    #best { text-align: center; min-height: 1.5em; color: var(--accent); font-weight: 700; }
+    #best:empty { display: none; }
+    #best { text-align: center; margin-bottom: 8px; color: var(--accent); font-weight: 700; }
 
-    .credit { text-align: center; }
+    .credit { text-align: center; font-size: 0.68rem; }
 
     /* ── クイズ ── */
-    #quiz-screen { gap: 16px; }
+    #quiz-screen { gap: 10px; }  /* 手書き欄と図の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
     .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
-    #quit-btn { background: none; border: none; padding: 8px 8px 8px 0; font-size: 0.95rem; }
+    #quit-btn { background: none; border: none; padding: 6px 8px 6px 0; font-size: 0.95rem; }
     #score { color: var(--accent); }
     #progress-track { height: 8px; border-radius: 999px; background: #cfe3f5; overflow: hidden; }
     #progress-bar { height: 100%; width: 0; background: #2f8fe6; transition: width 0.3s; }
 
     #question-card {
-      padding: 24px 16px;
+      padding: 14px 16px;
       text-align: center;
       background: var(--card);
       border: 1px solid var(--line);
-      border-radius: 24px;
+      border-radius: 20px;
     }
-    #question { font-size: 2.4rem; font-weight: 900; line-height: 1.3; margin-bottom: 12px; }
+    #question { font-size: 2rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
+    #prompt { font-size: 0.9rem; }
 
-    #question-card.with-figure { position: relative; padding: 14px; }
-    #figure svg { display: block; width: 100%; height: min(320px, 42dvh); }
-    #quiz-screen.writing #figure svg { height: 170px; }
-    #quiz-screen.writing .with-figure ~ #writer #pad { width: min(100%, 230px); }
+    #question-card.with-figure { position: relative; padding: 10px; }
+    #figure svg { display: block; width: 100%; height: clamp(110px, 100dvh - 450px, 340px); }
+    #quiz-screen.writing #figure svg { height: clamp(90px, min(20dvh, 100dvh - 460px), 190px); }
+    #quiz-screen.writing .with-figure ~ #writer #pad { width: clamp(130px, 80dvh - 280px, min(100vw - 126px, 300px)); }
     #figure path { fill: #cfe4f7; stroke: #5d86ab; stroke-width: 0.7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
     #figure path.target { fill: #f0592a; stroke: #f0592a; }
     #figure path:only-child { fill: #2f86d8; stroke: none; }
@@ -108,9 +110,9 @@
     #figure .inset { fill: none; stroke: #8fb2d1; stroke-width: 1; vector-effect: non-scaling-stroke; }
     #zoom-btn {
       position: absolute;
-      left: 12px;
-      top: 12px;
-      padding: 8px 14px;
+      left: 8px;
+      top: 8px;
+      padding: 6px 12px;
       font-size: 0.9rem;
       font-weight: 700;
       background: #fff;
@@ -118,10 +120,10 @@
       border-radius: 999px;
     }
 
-    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .choice {
-      min-height: 76px;
-      padding: 12px 8px;
+      min-height: 58px;
+      padding: 8px;
       font-size: 1.15rem;
       font-weight: 800;
       background: var(--card);
@@ -134,14 +136,15 @@
 
     /* ── 手書き ── */
     #slots { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 1.6rem; font-weight: 800; }
-    .slot { width: 60px; height: 60px; padding: 0; background: #fff; border: 3px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .slot { width: 48px; height: 48px; padding: 0; background: #fff; border: 3px solid var(--line); border-radius: 12px; overflow: hidden; }
     .slot canvas { display: block; width: 100%; height: 100%; }
     .slot.current { border-color: #2f8fe6; }
     .slot.correct { border-color: var(--correct); }
     .slot.wrong { border-color: var(--wrong); }
-    #pad-area { display: flex; flex-direction: column; align-items: center; gap: 12px; margin-top: 14px; }
+    #pad-area { display: grid; grid-template-columns: auto 78px; justify-content: center; gap: 10px 8px; margin-top: 10px; }
+    #write-btn { grid-column: 1 / -1; }
     #pad {
-      width: min(100%, 300px);
+      width: clamp(150px, 100dvh - 320px, min(100vw - 126px, 340px));
       aspect-ratio: 1;
       border: 2px solid var(--line);
       border-radius: 20px;
@@ -152,11 +155,11 @@
       touch-action: none;
       cursor: crosshair;
     }
-    .tools { display: flex; gap: 8px; width: 100%; }
+    .tools { display: flex; flex-direction: column; gap: 8px; }
     .tools button {
       flex: 1;
-      padding: 12px 4px;
-      font-size: 0.95rem;
+      padding: 4px 2px;
+      font-size: 0.8rem;
       font-weight: 700;
       background: var(--card);
       border: 1px solid var(--line);
@@ -164,18 +167,24 @@
     }
     .tools button:disabled, #write-btn:disabled { opacity: 0.4; cursor: default; }
 
-    #feedback { min-height: 3.6em; text-align: center; line-height: 1.7; }
+    #feedback { text-align: center; font-size: 0.92rem; line-height: 1.5; }
+    #feedback:empty { display: none; }
     #feedback strong { font-size: 1.2rem; }
 
     /* ── 結果 ── */
-    #result-screen { justify-content: center; gap: 20px; }
+    /* 間違えた問題が多いときは、一覧の中だけをスクロールさせる */
+    #result-screen { height: 100dvh; min-height: 0; gap: 10px; }
     #result-summary { text-align: center; }
-    #result-score { font-size: 3rem; font-weight: 900; color: var(--accent); }
-    #mistakes h2 { font-size: 1rem; margin-bottom: 10px; }
-    #mistakes ul { list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
-    #mistakes li { padding: 12px 0; line-height: 1.5; }
+    #result-summary h1 { font-size: 1.35rem; }
+    #result-score { font-size: 2.4rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    #mistakes { display: flex; flex-direction: column; min-height: 0; }
+    #mistakes h2 { font-size: 0.95rem; margin-bottom: 6px; }
+    #mistakes ul { overflow-y: auto; list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
+    #mistakes li { padding: 8px 0; line-height: 1.5; }
     #mistakes li + li { border-top: 1px solid var(--line); }
     #mistakes small { display: block; }
+
+    #result-screen button { flex-shrink: 0; }
 
     #next-btn:not(.show) { display: none; }
     [hidden] { display: none !important; }
@@ -185,9 +194,7 @@
 
   <main id="top-screen" class="screen show">
     <header>
-      <div class="logo" aria-hidden="true">🗾</div>
       <h1>The都道府県</h1>
-      <p class="muted">47都道府県の名前・形・場所と県庁所在地を覚えよう</p>
     </header>
 
     <fieldset>
