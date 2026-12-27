@@ -500,7 +500,7 @@
       });
       if (q.pref === '沖縄県' || Math.max(box.width, box.height) < all.width * 0.09) svg.append(ring);
 
-      let zoomed = true;
+      let zoomed = false;  // 直後の toggleZoom() で、拡大した状態から始める
       toggleZoom = () => {
         zoomed = !zoomed;
         svg.setAttribute('viewBox', zoomed ? close : wide);
