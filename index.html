@@ -54,10 +54,27 @@
     .secondary-btn { background: var(--card); border: 1px solid var(--line); }
 
     /* ── トップ ── */
-    #top-screen { gap: 14px; }
+    #top-screen { gap: clamp(8px, 2dvh, 14px); }
     #top-screen header { text-align: center; }
     #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
-    #top-screen .options span { padding: 11px 6px; }
+    #top-screen .options span { padding: clamp(6px, 100dvh / 18 - 25px, 11px) 6px; }
+    #top-screen .options.grid { gap: 8px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pair .options { gap: 6px; }
+    .pair .options span { font-size: 0.95rem; white-space: nowrap; }
+    #top-screen .options.areas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #top-screen .options.areas label { display: flex; }
+    #top-screen .options.areas span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 3px 2px;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      border-radius: 12px;
+    }
 
     fieldset { border: none; }
     legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
@@ -75,11 +92,11 @@
       border: 2px solid var(--line);
       border-radius: 16px;
     }
-    .options input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+    .options input:checked + span, .options.fixed span { border-color: var(--accent); background: var(--accent-soft); }
     #best:empty { display: none; }
-    #best { text-align: center; margin-bottom: 8px; color: var(--accent); font-weight: 700; }
+    #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
 
-    .credit { text-align: center; font-size: 0.68rem; }
+    .credit { text-align: center; font-size: min(0.68rem, 3.2vw); }
 
     /* ── クイズ ── */
     #quiz-screen { gap: 10px; }  /* 手書き欄と図の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
@@ -208,20 +225,36 @@
     </fieldset>
 
     <fieldset>
-      <legend>回答方法</legend>
-      <div class="options">
-        <label><input type="radio" name="method" value="choice" checked><span>4択</span></label>
-        <label><input type="radio" name="method" value="write"><span>✍️ 手書き</span></label>
+      <legend>エリア（複数選択できます）</legend>
+      <div class="options areas">
+        <label><input type="checkbox" name="area" value="all" checked><span>全国</span></label>
+        <label><input type="checkbox" name="area" value="0"><span>北海道<br>・東北</span></label>
+        <label><input type="checkbox" name="area" value="1"><span>関東</span></label>
+        <label><input type="checkbox" name="area" value="2"><span>中部</span></label>
+        <label><input type="checkbox" name="area" value="3"><span>近畿</span></label>
+        <label><input type="checkbox" name="area" value="4"><span>中国</span></label>
+        <label><input type="checkbox" name="area" value="5"><span>四国</span></label>
+        <label><input type="checkbox" name="area" value="6"><span>九州<br>・沖縄</span></label>
       </div>
     </fieldset>
 
-    <fieldset>
-      <legend>問題数</legend>
-      <div class="options">
-        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
-        <label><input type="radio" name="count" value="47"><span>全47問</span></label>
-      </div>
-    </fieldset>
+    <div class="pair">
+      <fieldset>
+        <legend>回答方法</legend>
+        <div class="options">
+          <label><input type="radio" name="method" value="choice" checked><span>4択</span></label>
+          <label><input type="radio" name="method" value="write"><span>手書き</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>問題数</legend>
+        <div id="count-options" class="options">
+          <label id="count-10"><input type="radio" name="count" value="10" checked><span>10問</span></label>
+          <label><input type="radio" name="count" value="all"><span id="count-all">全47問</span></label>
+        </div>
+      </fieldset>
+    </div>
 
     <div>
       <p id="best"></p>
@@ -284,7 +317,7 @@
   <script src="kanji-model.js"></script>
   <script>
     // [都道府県名, よみ, 都道府県庁所在地, よみ, 選択肢に混ぜる同じ都道府県の他の都市]
-    // 地方ごとにまとめ、選択肢に近隣の県を混ぜるために使う
+    // 地方ごとにまとめ、出題エリアと、選択肢に近隣の県を混ぜるために使う（並び順はトップ画面のエリアの value と対応）
     const REGIONS = [
       [ // 北海道・東北
         ['北海道', 'ほっかいどう', '札幌市', 'さっぽろし', '函館市 旭川市 釧路市 帯広市 小樽市'],
@@ -324,12 +357,14 @@
         ['奈良県', 'ならけん', '奈良市', 'ならし', '橿原市 生駒市 大和郡山市'],
         ['和歌山県', 'わかやまけん', '和歌山市', 'わかやまし', '田辺市 橋本市 紀の川市'],
       ],
-      [ // 中国・四国
+      [ // 中国
         ['鳥取県', 'とっとりけん', '鳥取市', 'とっとりし', '米子市 倉吉市 境港市'],
         ['島根県', 'しまねけん', '松江市', 'まつえし', '出雲市 浜田市 益田市'],
         ['岡山県', 'おかやまけん', '岡山市', 'おかやまし', '倉敷市 津山市 総社市'],
         ['広島県', 'ひろしまけん', '広島市', 'ひろしまし', '福山市 呉市 尾道市'],
         ['山口県', 'やまぐちけん', '山口市', 'やまぐちし', '下関市 宇部市 周南市 岩国市'],
+      ],
+      [ // 四国
         ['徳島県', 'とくしまけん', '徳島市', 'とくしまし', '鳴門市 阿南市 吉野川市'],
         ['香川県', 'かがわけん', '高松市', 'たかまつし', '丸亀市 坂出市 三豊市'],
         ['愛媛県', 'えひめけん', '松山市', 'まつやまし', '今治市 新居浜市 西条市 宇和島市'],
@@ -351,6 +386,10 @@
       region.map(([pref, prefKana, capital, capitalKana, cities]) =>
         ({ pref, prefKana, capital, capitalKana, cities: cities.split(' '), regionId })));
 
+    // 四国は4県しかなく選択肢が毎回同じになるので、選択肢を作るときは中国と四国を同じ地方として扱う
+    const CHUGOKU = 4, SHIKOKU = 5;
+    const choiceRegion = p => p.regionId === SHIKOKU ? CHUGOKU : p.regionId;
+
     const MODES = {
       toCapital: { ask: 'pref',    answer: 'capital', prompt: '都道府県庁所在地はどこ？' },
       toPref:    { ask: 'capital', answer: 'pref',    prompt: 'どの都道府県の都道府県庁所在地？' },
@@ -362,6 +401,7 @@
 
     let mode = 'toCapital';
     let method = 'choice';
+    let areaKey = '';
     let questions = [];
     let index = 0;
     let score = 0;
@@ -378,7 +418,9 @@
     }
 
     const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
-    const bestKey = (m, count, how) => `prefquiz_best_${m}_${count}${how === 'write' ? '_write' : ''}`;
+    // where は選んだエリアの番号を「-」でつないだもの（全国は空）
+    const bestKey = (m, where, count, how) =>
+      `prefquiz_best_${m}_${where && `area${where}_`}${count}${how === 'write' ? '_write' : ''}`;
     const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
 
     function showScreen(id) {
@@ -386,17 +428,42 @@
       window.scrollTo(0, 0);
     }
 
+    const areaInputs = [...document.querySelectorAll('input[name="area"]')];
+    const [nationwide, ...regionInputs] = areaInputs;
+
+    // 「全国」と各エリアは同時に選ばない。全エリアを選ぶか、すべて外すと「全国」になる
+    function syncAreas(changed) {
+      const picked = regionInputs.filter(i => i.checked).length;
+      nationwide.checked = changed === nationwide || picked === 0 || picked === regionInputs.length;
+      if (nationwide.checked) regionInputs.forEach(i => { i.checked = false; });
+    }
+
+    function selectedArea() {
+      const ids = regionInputs.filter(i => i.checked).map(i => Number(i.value));
+      const prefs = ids.length ? PREFS.filter(p => ids.includes(p.regionId)) : PREFS;
+      // 10問以下のエリアでは問題数を選ばせず、全問を出題する
+      const fixed = prefs.length <= 10;
+      const count = fixed || selected('count') === 'all' ? prefs.length : 10;
+      return { key: ids.join('-'), prefs, fixed, count };
+    }
+
     function showTop() {
-      const count = selected('count');
-      const best = getBest(bestKey(selected('mode'), count, selected('method')));
+      const { key, prefs, fixed, count } = selectedArea();
+      $('count-10').hidden = fixed;
+      $('count-options').classList.toggle('fixed', fixed);
+      $('count-all').textContent = `全${prefs.length}問`;
+
+      const best = getBest(bestKey(selected('mode'), key, count, selected('method')));
       $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
       showScreen('top-screen');
     }
 
     function startNew() {
+      const { key, prefs, count } = selectedArea();
       mode = selected('mode');
       method = selected('method');
-      startQuiz(shuffle(PREFS).slice(0, Number(selected('count'))), false);
+      areaKey = key;
+      startQuiz(shuffle(prefs).slice(0, count), false);
     }
 
     function startQuiz(list, review) {
@@ -412,7 +479,7 @@
     // 県庁所在地を選ぶとき: 同じ都道府県の他の都市を2つ、近隣の県庁所在地を1つ混ぜる
     // 都道府県を選ぶとき（白地図・形を含む）: 同じ地方の都道府県を3つ混ぜる
     function makeChoices(q) {
-      const near = shuffle(PREFS.filter(p => p !== q && p.regionId === q.regionId));
+      const near = shuffle(PREFS.filter(p => p !== q && choiceRegion(p) === choiceRegion(q)));
       return shuffle(mode === 'toCapital'
         ? [q.capital, ...shuffle(q.cities).slice(0, 2), near[0].capital]
         : [q.pref, ...near.slice(0, 3).map(p => p.pref)]);
@@ -784,7 +851,7 @@
 
       // 復習は問題が限られるため、ベストスコアの対象にしない
       if (!isReview) {
-        const key = bestKey(mode, total, method);
+        const key = bestKey(mode, areaKey, total, method);
         isNewBest = score > getBest(key);
         if (isNewBest) localStorage.setItem(key, score);
       }
@@ -818,6 +885,7 @@
     $('override-btn').addEventListener('click', overrideResult);
     $('quit-btn').addEventListener('click', showTop);
     $('home-btn').addEventListener('click', showTop);
+    areaInputs.forEach(i => i.addEventListener('change', () => syncAreas(i)));
     document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
 
     // 数字キー 1〜4 でも回答できる
@@ -826,6 +894,7 @@
       if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
     });
 
+    syncAreas();  // ブラウザが前回の選択を復元した場合に備える
     showTop();
   </script>
 </body>
