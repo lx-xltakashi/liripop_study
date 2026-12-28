@@ -107,14 +107,22 @@
     .tools button { padding: 9px; font-size: 1rem; }
 
     /* ── 計算用紙 ── */
+    /* 開いている間は、うしろのページも固定する（iPhone・iPadでは、モーダルのうしろがスクロールするため） */
+    body.memo-open { position: fixed; left: 0; right: 0; overflow: hidden; }
     #memo {
-      width: 100%;
+      position: fixed;
+      inset: 0;
+      width: calc(100% - 20px);
       max-width: 720px;
-      height: 100dvh;
+      height: calc(100dvh - 20px - env(safe-area-inset-bottom));
       max-height: none;
-      margin: 0 auto;
-      padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+      margin: 10px auto auto;
+      padding: 12px;
+      overflow: hidden;
+      overscroll-behavior: none;
+      touch-action: none;
       border: none;
+      border-radius: 20px;
       color: var(--text);
       background: #e3f2ff;
       -webkit-user-select: none;
@@ -611,9 +619,24 @@
       if (e.pointerId === memoDrawing?.id) memoDrawing = null;
     }));
 
-    $('memo-btn').addEventListener('click', () => { memo.showModal(); drawMemo(); });
+    let memoScrollY = 0;  // 計算用紙を開いたときのスクロール位置（とじたら戻す）
+    $('memo-btn').addEventListener('click', () => {
+      memoScrollY = window.scrollY;
+      document.body.style.top = `${-memoScrollY}px`;
+      document.body.classList.add('memo-open');
+      memo.showModal();
+      drawMemo();
+    });
     $('memo-close').addEventListener('click', () => memo.close());
-    memo.addEventListener('close', () => { memoDrawing = null; });
+    memo.addEventListener('close', () => {
+      memoDrawing = null;
+      document.body.classList.remove('memo-open');
+      document.body.style.top = '';
+      window.scrollTo(0, memoScrollY);
+    });
+    // touch-action だけではスクロールを止められないブラウザのために、指の動きによるスクロールも止める
+    memo.addEventListener('touchmove', e => e.preventDefault(), { passive: false });
+    memoCanvas.addEventListener('touchstart', e => e.preventDefault(), { passive: false });
     $('memo-pen').addEventListener('click', () => setMemoTool(false));
     $('memo-eraser').addEventListener('click', () => setMemoTool(true));
     $('memo-undo').addEventListener('click', () => { memoLines.pop(); drawMemo(); });
