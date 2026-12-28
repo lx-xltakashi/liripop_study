@@ -1,7 +1,7 @@
-"""都道府県の地図データ (../map-data.js) を作る。
+"""都道府県の地図データ (../social/prefectures/map-data.js) を作る。
 
   curl -O https://raw.githubusercontent.com/dataofjapan/land/master/japan.topojson
-  python3 tools/build_map_data.py japan.topojson map-data.js
+  python3 tools/build_map_data.py japan.topojson social/prefectures/map-data.js
 
 出典: 地球地図日本 (国土地理院)。座標は約0.1km単位のメルカトル図法。
 """

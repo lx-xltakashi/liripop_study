@@ -1,0 +1,39 @@
+/* トップ画面と、科目ごとの項目一覧の共通スタイル */
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  background: linear-gradient(160deg, #f5fbff 0%, #e3f2ff 50%, #cbe5fd 100%) fixed;
+  min-height: 100dvh;
+  color: #17324d;
+}
+
+main { max-width: 480px; margin: 0 auto; padding: 10px 20px 24px; }
+a { color: inherit; text-decoration: none; -webkit-tap-highlight-color: transparent; }
+a:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+.back { display: inline-block; padding: 6px 8px 6px 0; font-size: 0.95rem; font-weight: 700; }
+h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900; }
+.lead { margin-bottom: 24px; text-align: center; color: #4a6580; }
+
+.menu { display: grid; gap: 12px; list-style: none; }
+.menu.subjects { grid-template-columns: 1fr 1fr; }
+.card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 18px 16px;
+  font-size: 1.2rem;
+  font-weight: 800;
+  background: #fff;
+  border: 2px solid #1763b6;
+  border-radius: 20px;
+}
+.subjects .card { flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
+.icon { font-size: 2.2rem; line-height: 1.2; }
+.card small { display: block; font-size: 0.8rem; font-weight: 600; color: #4a6580; }
+
+/* 準備中の項目（リンクにしない） */
+.card.disabled { background: #e6e9ec; border-color: #cdd3d9; color: #646e78; cursor: not-allowed; }
+.card.disabled .icon { filter: grayscale(1); opacity: 0.45; }
+.card.disabled small { color: inherit; }
