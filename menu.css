@@ -1,4 +1,5 @@
-/* トップ画面と、科目ごとの項目一覧の共通スタイル */
+/* トップ画面と、科目ごとの項目一覧の共通スタイル
+   変更したら、読み込む側の menu.css?v= の数字を増やす（ブラウザに残った古いスタイルが使われるのを防ぐ） */
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
@@ -21,7 +22,6 @@ h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900
   display: flex;
   align-items: center;
   gap: 14px;
-  height: 100%;
   padding: 18px 16px;
   font-size: 1.2rem;
   font-weight: 800;
@@ -29,15 +29,13 @@ h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900
   border: 2px solid #1763b6;
   border-radius: 20px;
 }
-.subjects .card { flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; }
+.subjects .card { height: 100%; flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; }
 .card small { display: block; font-size: 0.8rem; font-weight: 600; color: #4a6580; }
 
 /* 正解率 */
 .subject-rate { margin: -14px 0 18px; text-align: center; font-weight: 700; color: #1763b6; }
-.card .rate, .subjects .card small[data-stats] { color: #1763b6; }
-.card .rate { margin-top: 4px; }
+.subjects .card small[data-stats] { color: #1763b6; }
 .subjects a.card { padding: 18px 6px; text-align: center; }
-.menu:not(.subjects) .card { height: auto; }
 .rates { margin: 8px 6px 0; font-size: 0.85rem; }
 .rates div { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid #bcd6ee; }
 .rates dt { font-weight: 700; }
