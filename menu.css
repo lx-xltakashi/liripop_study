@@ -29,11 +29,10 @@ h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900
   border: 2px solid #1763b6;
   border-radius: 20px;
 }
-.subjects .card { flex-direction: column; justify-content: center; gap: 6px; min-height: 150px; }
+.subjects .card { flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; }
 .icon { font-size: 2.2rem; line-height: 1.2; }
 .card small { display: block; font-size: 0.8rem; font-weight: 600; color: #4a6580; }
 
 /* 準備中の項目（リンクにしない） */
 .card.disabled { background: #e6e9ec; border-color: #cdd3d9; color: #646e78; cursor: not-allowed; }
-.card.disabled .icon { filter: grayscale(1); opacity: 0.45; }
 .card.disabled small { color: inherit; }
