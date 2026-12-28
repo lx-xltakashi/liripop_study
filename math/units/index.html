@@ -103,7 +103,44 @@
       border-radius: 20px;
     }
     #question { font-size: 1.5rem; font-weight: 900; line-height: 1.5; }
-    #hint-btn { padding: 9px; font-size: 1rem; }
+    .tools { display: flex; gap: 10px; }
+    .tools button { padding: 9px; font-size: 1rem; }
+
+    /* ── 計算用紙 ── */
+    #memo {
+      width: 100%;
+      max-width: 720px;
+      height: 100dvh;
+      max-height: none;
+      margin: 0 auto;
+      padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+      border: none;
+      color: var(--text);
+      background: #e3f2ff;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+    #memo[open] { display: flex; flex-direction: column; gap: 10px; }
+    #memo::backdrop { background: rgba(23,50,77,0.5); }
+    .memo-head { display: flex; align-items: center; gap: 10px; }
+    #memo-question { flex: 1; font-size: 1.1rem; font-weight: 800; line-height: 1.4; }
+    #memo button { padding: 10px 4px; font-size: 0.95rem; }
+    #memo #memo-close { flex-shrink: 0; width: auto; padding: 10px 18px; }
+    #memo button:disabled { opacity: 0.4; cursor: default; }
+    #memo button[aria-pressed="true"] { background: var(--accent-soft); box-shadow: inset 0 0 0 2px var(--accent); }
+    /* 筆算のけたをそろえやすいように方眼にする */
+    #memo-canvas {
+      flex: 1;
+      width: 100%;
+      min-height: 0;
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      background-color: #fff;
+      background-size: 28px 28px;
+      background-image: linear-gradient(#e6f0f9 1px, transparent 1px), linear-gradient(90deg, #e6f0f9 1px, transparent 1px);
+      touch-action: none;
+      cursor: crosshair;
+    }
 
     #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
     .choice {
@@ -244,11 +281,28 @@
       <p id="input-error" role="alert"></p>
       <button id="answer-btn" class="primary-btn">答える</button>
     </form>
-    <button id="hint-btn" class="secondary-btn">💡 ヒント</button>
+    <div class="tools">
+      <button id="memo-btn" class="secondary-btn">✏️ 計算用紙</button>
+      <button id="hint-btn" class="secondary-btn">💡 ヒント</button>
+    </div>
     <p id="hint" role="status" hidden></p>
     <div id="feedback" role="status"></div>
     <button id="next-btn" class="primary-btn">次の問題へ</button>
   </main>
+
+  <dialog id="memo" aria-label="計算用紙">
+    <div class="memo-head">
+      <p id="memo-question"></p>
+      <button id="memo-close" class="primary-btn">とじる</button>
+    </div>
+    <canvas id="memo-canvas" aria-label="手書きの計算らん"></canvas>
+    <div class="tools">
+      <button id="memo-pen" class="secondary-btn" aria-pressed="true">ペン</button>
+      <button id="memo-eraser" class="secondary-btn" aria-pressed="false">消しゴム</button>
+      <button id="memo-undo" class="secondary-btn">1つ戻す</button>
+      <button id="memo-clear" class="secondary-btn">全部消す</button>
+    </div>
+  </dialog>
 
   <main id="result-screen" class="screen">
     <div id="result-summary">
@@ -411,6 +465,7 @@
       $('progress-bar').style.width = `${index / questions.length * 100}%`;
       $('score').textContent = score;
       $('question').textContent = q.q;
+      resetMemo(q);
       $('feedback').replaceChildren();
       $('hint-btn').hidden = false;
       $('next-btn').classList.remove('show');
@@ -485,6 +540,86 @@
       $('hint-btn').hidden = true;
     }
 
+    /* ── 計算用紙 ── */
+    // memoLines: 書いた線の配列。線は { erase: 消しゴムか, points: [[x, y], …] }（座標は画面上のピクセル）
+    // 問題ごとに白紙に戻す。同じ問題の間は、とじても残る
+    const memo = $('memo'), memoCanvas = $('memo-canvas');
+    let memoLines = [], memoErasing = false, memoDrawing = null, penUsed = false;
+
+    function resetMemo(q) {
+      $('memo-question').textContent = q.q;
+      memoLines = [];
+      memoDrawing = null;
+      penUsed = false;
+      setMemoTool(false);
+    }
+
+    function setMemoTool(erasing) {
+      memoErasing = erasing;
+      $('memo-pen').setAttribute('aria-pressed', !erasing);
+      $('memo-eraser').setAttribute('aria-pressed', erasing);
+    }
+
+    function drawMemo() {
+      const ratio = window.devicePixelRatio || 1;
+      const width = Math.round(memoCanvas.clientWidth * ratio), height = Math.round(memoCanvas.clientHeight * ratio);
+      if (memoCanvas.width !== width) memoCanvas.width = width;
+      if (memoCanvas.height !== height) memoCanvas.height = height;
+      const ctx = memoCanvas.getContext('2d');
+      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+      ctx.clearRect(0, 0, width, height);
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.strokeStyle = '#17324d';
+      memoLines.forEach(({ erase, points }) => {
+        ctx.globalCompositeOperation = erase ? 'destination-out' : 'source-over';
+        ctx.lineWidth = erase ? 28 : 2.5;
+        ctx.beginPath();
+        ctx.moveTo(...points[0]);
+        points.slice(1).forEach(p => ctx.lineTo(...p));
+        // 長さ0の線は描かれないので、小数点のような点も見えるように、最後をわずかにずらす
+        const [x, y] = points.at(-1);
+        ctx.lineTo(x + 0.1, y);
+        ctx.stroke();
+      });
+      $('memo-undo').disabled = $('memo-clear').disabled = memoLines.length === 0;
+    }
+
+    function memoPoint(e) {
+      const box = memoCanvas.getBoundingClientRect();
+      return [e.clientX - box.left - memoCanvas.clientLeft, e.clientY - box.top - memoCanvas.clientTop];
+    }
+
+    memoCanvas.addEventListener('pointerdown', e => {
+      if (e.button !== 0) return;
+      // ペンを使っている間は、画面に置いた手（タッチ）で線が書かれないようにする
+      if (e.pointerType === 'pen') {
+        if (memoDrawing && !penUsed) memoLines.pop();
+        penUsed = true;
+      } else if (memoDrawing || penUsed) return;
+      e.preventDefault();
+      memoCanvas.setPointerCapture(e.pointerId);
+      memoDrawing = { id: e.pointerId, points: [memoPoint(e)] };
+      memoLines.push({ erase: memoErasing, points: memoDrawing.points });
+      drawMemo();
+    });
+    memoCanvas.addEventListener('pointermove', e => {
+      if (e.pointerId !== memoDrawing?.id) return;
+      memoDrawing.points.push(memoPoint(e));
+      drawMemo();
+    });
+    ['pointerup', 'pointercancel'].forEach(type => memoCanvas.addEventListener(type, e => {
+      if (e.pointerId === memoDrawing?.id) memoDrawing = null;
+    }));
+
+    $('memo-btn').addEventListener('click', () => { memo.showModal(); drawMemo(); });
+    $('memo-close').addEventListener('click', () => memo.close());
+    memo.addEventListener('close', () => { memoDrawing = null; });
+    $('memo-pen').addEventListener('click', () => setMemoTool(false));
+    $('memo-eraser').addEventListener('click', () => setMemoTool(true));
+    $('memo-undo').addEventListener('click', () => { memoLines.pop(); drawMemo(); });
+    $('memo-clear').addEventListener('click', () => { memoLines = []; setMemoTool(false); drawMemo(); });
+    window.addEventListener('resize', () => { if (memo.open) drawMemo(); });
+
     function finishQuestion(isCorrect) {
       const q = questions[index];
       if (isCorrect) score++;
@@ -555,7 +690,7 @@
 
     // 選択式では、数字キー 1〜4 でも回答できる
     document.addEventListener('keydown', e => {
-      if (mode !== 'choice' || !$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (mode !== 'choice' || memo.open || !$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
       if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
     });
 
