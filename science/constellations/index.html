@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>星座 | liripop study</title>
+  <style>
+    :root {
+      --text: #17324d;
+      --muted: #4a6580;
+      --card: #ffffff;
+      --line: #bcd6ee;
+      --accent: #1763b6;
+      --accent-soft: #d8eafc;
+      --correct: #2e7d4f;
+      --correct-soft: #dcf3df;
+      --wrong: #cf2f2f;
+      --wrong-soft: #ffdcd6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #f5fbff 0%, #e3f2ff 50%, #cbe5fd 100%) fixed;
+      min-height: 100dvh;
+      color: var(--text);
+    }
+
+    button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible + span { outline: 3px solid #f5a623; outline-offset: 3px; }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 10px 20px 12px;
+    }
+    .screen.show { display: flex; }
+
+    .muted { color: var(--muted); }
+
+    .primary-btn, .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .primary-btn { border: none; color: #fff; background: linear-gradient(135deg, #2f8fe6, #1b6ec9); box-shadow: 0 6px 18px rgba(23,99,182,0.25); }
+    .secondary-btn { background: var(--card); border: 1px solid var(--line); }
+
+    /* ── トップ ── */
+    #top-screen { gap: clamp(8px, 2dvh, 14px); }
+    #top-screen header { position: relative; text-align: center; }
+    .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
+    .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    fieldset { border: none; }
+    legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+    .options { display: flex; gap: 10px; }
+    .options label { flex: 1; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; }
+    .options span {
+      display: block;
+      padding: 16px;
+      text-align: center;
+      font-weight: 700;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+    }
+    .options input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+    #best:empty { display: none; }
+    #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+
+    /* ── 続きから ── */
+    #resume-screen { justify-content: center; gap: 12px; }
+    #resume-card { padding: 20px 16px; margin-bottom: 8px; text-align: center; line-height: 1.7; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+    #resume-card h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    #resume-position { color: var(--accent); font-weight: 700; }
+
+    /* ── クイズ ── */
+    #quiz-screen { gap: 10px; }  /* 図の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    #quit-btn { background: none; border: none; padding: 6px 8px 6px 0; font-size: 0.95rem; }
+    #score { color: var(--accent); }
+    #progress-track { height: 8px; border-radius: 999px; background: #cfe3f5; overflow: hidden; }
+    #progress-bar { height: 100%; width: 0; background: #2f8fe6; transition: width 0.3s; }
+
+    #question-card {
+      padding: 10px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+    }
+    #question { font-size: 1.5rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
+    #prompt { font-size: 0.9rem; }
+    #hint-btn { padding: 9px; font-size: 1rem; }
+    #hint-btn:disabled { opacity: 0.4; cursor: default; }
+
+    #figure svg { display: block; width: 100%; height: clamp(140px, 100dvh - 510px, 340px); margin-bottom: 8px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #1d3a6b, #0a1730); }
+    #figure line { stroke: #7fa6d8; stroke-width: 0.8; opacity: 0.8; }
+
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice {
+      min-height: 58px;
+      padding: 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+    }
+    .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.removed { opacity: 0.3; text-decoration: line-through; }
+    .choice.correct { opacity: 1; background: var(--correct-soft); border-color: var(--correct); }
+    .choice.wrong { opacity: 1; background: var(--wrong-soft); border-color: var(--wrong); }
+
+    #feedback { text-align: center; font-size: 0.92rem; line-height: 1.5; }
+    #feedback:empty { display: none; }
+    #feedback strong { font-size: 1.2rem; }
+
+    /* ── 結果 ── */
+    /* 間違えた問題が多いときは、一覧の中だけをスクロールさせる */
+    #result-screen { height: 100dvh; min-height: 0; gap: 10px; }
+    #result-summary { text-align: center; }
+    #result-summary h1 { font-size: 1.35rem; }
+    #result-score { font-size: 2.4rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    #mistakes { display: flex; flex-direction: column; min-height: 0; }
+    #mistakes h2 { font-size: 0.95rem; margin-bottom: 6px; }
+    #mistakes ul { overflow-y: auto; list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
+    #mistakes li { padding: 8px 0; line-height: 1.5; }
+    #mistakes li + li { border-top: 1px solid var(--line); }
+    #mistakes small { display: block; }
+
+    #result-screen button { flex-shrink: 0; }
+
+    #next-btn:not(.show) { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <main id="top-screen" class="screen show">
+    <header>
+      <a class="back" href="../">← 理科</a>
+      <h1>星座</h1>
+    </header>
+
+    <fieldset>
+      <legend>出題形式</legend>
+      <div class="options">
+        <label><input type="radio" name="mode" value="name" checked><span>星座の図<br>→ 名前</span></label>
+        <label><input type="radio" name="mode" value="season"><span>星座の図<br>→ 見える季節</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>問題数</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+        <label><input type="radio" name="count" value="all"><span id="count-all"></span></label>
+      </div>
+    </fieldset>
+
+    <div>
+      <p id="best"></p>
+      <button id="start-btn" class="primary-btn">スタート</button>
+    </div>
+  </main>
+
+  <main id="resume-screen" class="screen">
+    <a class="back" href="../">← 理科</a>
+    <div id="resume-card">
+      <h1>途中のクイズがあります</h1>
+      <p id="resume-settings" class="muted"></p>
+      <p id="resume-position"></p>
+    </div>
+    <button id="resume-btn" class="primary-btn">続きから</button>
+    <button id="restart-btn" class="secondary-btn">はじめから</button>
+    <button id="discard-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <main id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button id="quit-btn">← やめる</button>
+      <span id="progress-text"></span>
+      <span>正解 <span id="score">0</span></span>
+    </div>
+    <div id="progress-track"><div id="progress-bar"></div></div>
+
+    <div id="question-card">
+      <div id="figure"></div>
+      <h2 id="question"></h2>
+      <p id="prompt" class="muted"></p>
+    </div>
+
+    <div id="choices"></div>
+    <button id="hint-btn" class="secondary-btn">💡 ヒント（2択にしぼる）</button>
+    <div id="feedback" role="status"></div>
+    <button id="next-btn" class="primary-btn">次の問題へ</button>
+  </main>
+
+  <main id="result-screen" class="screen">
+    <div id="result-summary">
+      <h1 id="result-title"></h1>
+      <div id="result-score"></div>
+      <p id="result-note" class="muted"></p>
+    </div>
+    <section id="mistakes">
+      <h2>間違えた問題</h2>
+      <ul id="mistake-list"></ul>
+    </section>
+    <button id="review-btn" class="primary-btn">間違えた問題だけもう一度</button>
+    <button id="retry-btn" class="primary-btn">もう一度挑戦</button>
+    <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <script src="constellation-data.js"></script>
+  <script>
+    const ALL = window.CONSTELLATIONS;
+    const SEASONS = ['春', '夏', '秋', '冬'];
+    const PROMPTS = {
+      name: 'この星座は何座？',
+      season: '夜、見やすい季節はいつ？',
+    };
+    const PROGRESS_KEY = 'constellation_progress';
+
+    const $ = id => document.getElementById(id);
+    const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
+    const bestKey = (m, count) => `constellation_best_${m}_${count}`;
+    const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
+
+    // hinted: この問題でヒントを使ったか、hintsUsed: このクイズで使った回数
+    let mode = 'name', questions = [], index = 0, score = 0, mistakes = [];
+    let isReview = false, hintsUsed = 0, hinted = false;
+
+    function shuffle(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    const selectedCount = () => selected('count') === 'all' ? ALL.length : 10;
+
+    function showTop() {
+      const count = selectedCount();
+      const best = getBest(bestKey(selected('mode'), count));
+      $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
+      showScreen('top-screen');
+    }
+
+    /* ── 途中経過の保存 ── */
+    // nextIndex: 再開する問題の位置（回答済みなら次の問題。全問回答済みなら問題数と同じ）
+    function saveProgress(nextIndex) {
+      const names = list => list.map(q => q.name);
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        mode, count: selected('count'), isReview, score, hintsUsed,
+        index: nextIndex,
+        hinted: nextIndex === index && hinted,
+        questions: names(questions),
+        mistakes: names(mistakes),
+      }));
+    }
+
+    const clearProgress = () => localStorage.removeItem(PROGRESS_KEY);
+
+    // 保存データがない、または壊れているときは null
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        const find = names => names.map(name => {
+          const q = ALL.find(c => c.name === name);
+          if (!q) throw new Error(`不明な星座: ${name}`);
+          return q;
+        });
+        return saved && { ...saved, questions: find(saved.questions), mistakes: find(saved.mistakes) };
+      } catch {
+        clearProgress();
+        return null;
+      }
+    }
+
+    function showResume(saved) {
+      // 設定も保存時のものに戻す（「はじめから」「もう一度挑戦」で使う）
+      ['mode', 'count'].forEach(name => {
+        document.querySelector(`input[name="${name}"][value="${saved[name]}"]`).checked = true;
+      });
+      mode = saved.mode;
+      const total = saved.questions.length;
+      $('resume-settings').textContent = `星座の${mode === 'name' ? '名前' : '見える季節'}${saved.isReview ? '／復習' : ''}`;
+      $('resume-position').textContent =
+        `${saved.index < total ? `${saved.index + 1}問目から` : '回答済み'}（全${total}問・正解${saved.score}）`;
+
+      $('resume-btn').onclick = () => {
+        ({ questions, mistakes, index, score, hintsUsed, isReview } = saved);
+        if (index >= total) {
+          showResult();
+          return;
+        }
+        showScreen('quiz-screen');
+        showQuestion(saved.hinted);
+      };
+      $('restart-btn').onclick = () => {
+        if (saved.isReview) startQuiz(shuffle(saved.questions), true);
+        else startNew();
+      };
+      showScreen('resume-screen');
+    }
+
+    /* ── 出題 ── */
+    function startNew() {
+      mode = selected('mode');
+      startQuiz(shuffle(ALL).slice(0, selectedCount()), false);
+    }
+
+    function startQuiz(list, review) {
+      questions = list;
+      isReview = review;
+      index = score = hintsUsed = 0;
+      mistakes = [];
+      showScreen('quiz-screen');
+      showQuestion();
+    }
+
+    function showQuestion(wasHinted = false) {
+      const q = questions[index];
+      $('progress-text').textContent = `${index + 1} / ${questions.length}`;
+      $('progress-bar').style.width = `${index / questions.length * 100}%`;
+      $('score').textContent = score;
+      drawFigure(q);
+      $('question').hidden = mode === 'name';
+      $('question').textContent = mode === 'name' ? '' : q.name;
+      $('prompt').textContent = PROMPTS[mode];
+      $('feedback').replaceChildren();
+      $('hint-btn').hidden = $('hint-btn').disabled = false;
+      $('next-btn').classList.remove('show');
+      $('next-btn').textContent = index + 1 < questions.length ? '次の問題へ' : '結果を見る';
+      showChoices(q);
+      hinted = false;
+      if (wasHinted) applyHint();
+      saveProgress(index);
+    }
+
+    // 赤経・赤緯を平面に投影して描く。空を見上げた向きなので、北が上、東が左になる
+    function drawFigure(q) {
+      const rad = Math.PI / 180;
+      const stars = Object.entries(q.stars).map(([key, [h, m, dec, mag]]) =>
+        ({ key, ra: (h + m / 60) * 15 * rad, dec: dec * rad, mag }));
+      const sum = f => stars.reduce((total, s) => total + f(s), 0);
+      const x0 = sum(s => Math.cos(s.dec) * Math.cos(s.ra));
+      const y0 = sum(s => Math.cos(s.dec) * Math.sin(s.ra));
+      const ra0 = Math.atan2(y0, x0);
+      const dec0 = Math.atan2(sum(s => Math.sin(s.dec)), Math.hypot(x0, y0));
+      stars.forEach(s => {
+        const d = s.ra - ra0;
+        const k = 2 / (1 + Math.sin(dec0) * Math.sin(s.dec) + Math.cos(dec0) * Math.cos(s.dec) * Math.cos(d));
+        s.x = -k * Math.cos(s.dec) * Math.sin(d);
+        s.y = -k * (Math.cos(dec0) * Math.sin(s.dec) - Math.sin(dec0) * Math.cos(s.dec) * Math.cos(d));
+      });
+      const xs = stars.map(s => s.x), ys = stars.map(s => s.y);
+      const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2;
+      const scale = Math.min(116 / (Math.max(...xs) - Math.min(...xs)), 80 / (Math.max(...ys) - Math.min(...ys)));
+      const at = Object.fromEntries(stars.map(s => [s.key, s]));
+      stars.forEach(s => { s.x = (s.x - cx) * scale; s.y = (s.y - cy) * scale; });
+
+      const node = (name, attrs) => {
+        const el = document.createElementNS('http://www.w3.org/2000/svg', name);
+        Object.entries(attrs).forEach(([key, value]) => el.setAttribute(key, value));
+        return el;
+      };
+      const svg = node('svg', { viewBox: '-70 -50 140 100', role: 'img', 'aria-label': '星座の図' });
+      q.lines.forEach(line => line.split(' ').forEach((key, i, keys) => {
+        if (i === 0) return;
+        const a = at[keys[i - 1]], b = at[key];
+        svg.append(node('line', { x1: a.x, y1: a.y, x2: b.x, y2: b.y }));
+      }));
+      // 明るい星ほど大きく描く
+      stars.forEach(s => svg.append(node('circle', {
+        cx: s.x, cy: s.y, r: Math.max(0.9, 3.2 - 0.5 * s.mag), fill: q.red === s.key ? '#ffa066' : '#fffbe6',
+      })));
+      $('figure').replaceChildren(svg);
+    }
+
+    function showChoices(q) {
+      const correct = q[mode];
+      const choices = mode === 'season' ? SEASONS
+        : shuffle([q, ...shuffle(ALL.filter(c => c !== q)).slice(0, 3)]).map(c => c.name);
+      $('choices').replaceChildren(...choices.map(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = choice;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach(b => {
+            b.disabled = true;
+            if (b.textContent === correct) b.classList.add('correct');
+          });
+          if (choice !== correct) btn.classList.add('wrong');
+          finishQuestion(choice === correct);
+        });
+        return btn;
+      }));
+    }
+
+    // 間違いの選択肢を2つ消す
+    function applyHint() {
+      hinted = true;
+      const wrong = [...document.querySelectorAll('.choice')].filter(b => b.textContent !== questions[index][mode]);
+      shuffle(wrong).slice(0, 2).forEach(b => {
+        b.disabled = true;
+        b.classList.add('removed');
+      });
+      $('hint-btn').disabled = true;
+    }
+
+    function finishQuestion(isCorrect) {
+      const q = questions[index];
+      if (isCorrect) score++;
+      else mistakes.push(q);
+      $('score').textContent = score;
+      $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('hint-btn').hidden = true;
+
+      const verdict = document.createElement('strong');
+      verdict.textContent = isCorrect ? '⭕ 正解！' : '❌ 不正解…';
+      const lines = [`${q.name} ― ${q.season}の星座`, q.bright && `⭐ ${q.bright}`, q.note].filter(Boolean);
+      $('feedback').replaceChildren(verdict, ...lines.map(text => {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div;
+      }));
+      saveProgress(index + 1);
+      $('next-btn').classList.add('show');
+      $('next-btn').focus();
+    }
+
+    function showResult() {
+      clearProgress();
+      const total = questions.length;
+      let isNewBest = false;
+
+      // 復習は問題が限られるため、ヒントを使ったときは条件が違うため、ベストスコアの対象にしない
+      if (!isReview && hintsUsed === 0) {
+        const key = bestKey(mode, total);
+        isNewBest = score > getBest(key);
+        if (isNewBest) localStorage.setItem(key, score);
+      }
+
+      $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
+      $('result-score').textContent = `${score} / ${total}`;
+      $('result-note').textContent =
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}${hintsUsed ? `・ヒント${hintsUsed}回` : ''}`;
+      $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
+      $('mistake-list').replaceChildren(...mistakes.map(q => {
+        const li = document.createElement('li');
+        li.textContent = `${q.name} ― ${q.season}の星座`;
+        return li;
+      }));
+      showScreen('result-screen');
+    }
+
+    // 自分でクイズをやめたときは、途中経過を残さない
+    function quitToTop() {
+      clearProgress();
+      showTop();
+    }
+
+    $('start-btn').addEventListener('click', startNew);
+    $('retry-btn').addEventListener('click', startNew);
+    $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
+    $('next-btn').addEventListener('click', () => {
+      index++;
+      if (index < questions.length) showQuestion();
+      else showResult();
+    });
+    $('hint-btn').addEventListener('click', () => { hintsUsed++; applyHint(); saveProgress(index); });
+    $('quit-btn').addEventListener('click', quitToTop);
+    $('discard-btn').addEventListener('click', quitToTop);
+    $('home-btn').addEventListener('click', showTop);
+    document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
+
+    // 数字キー 1〜4 でも回答できる
+    document.addEventListener('keydown', e => {
+      if (!$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
+    });
+
+    $('count-all').textContent = `全${ALL.length}問`;
+    const savedProgress = loadProgress();
+    if (savedProgress) showResume(savedProgress);
+    else showTop();
+  </script>
+</body>
+</html>
