@@ -22,6 +22,8 @@
   };
 
   // 分野ごとのひな形。並び順の番号（0から）を、index.html の出題範囲と保存データで使う
+  // 正解率を「分野/分野の中での番号」で記録するので、ひな形を増やすときは各分野の最後に追加する
+  const GROUP_NAMES = ['長さ', '重さ', '面積', '体積', '時間', '速さ', '縮尺', '割合', '密度'];
   const GROUPS = [
     // ── 長さ ──
     [
@@ -356,6 +358,12 @@
       return group[Math.floor(i / groups.length) % group.length];
     });
     return shuffle(picked).map(template => TEMPLATES.indexOf(template));
+  };
+
+  // 正解率の記録に使う名前（例: 長さ/0）
+  window.unitTemplateId = template => {
+    const group = GROUPS.findIndex(g => g.includes(TEMPLATES[template]));
+    return `${GROUP_NAMES[group]}/${GROUPS[group].indexOf(TEMPLATES[template])}`;
   };
 
   window.UNIT_TEMPLATE_COUNT = TEMPLATES.length;

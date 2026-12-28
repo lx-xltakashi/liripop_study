@@ -103,6 +103,7 @@
       border-radius: 20px;
     }
     #question { font-size: 1.5rem; font-weight: 900; line-height: 1.5; }
+    #question-rate { font-size: 0.8rem; line-height: 18px; color: var(--accent); font-weight: 700; }
     .tools { display: flex; gap: 10px; }
     .tools button { padding: 9px; font-size: 1rem; }
 
@@ -278,6 +279,7 @@
 
     <div id="question-card">
       <h2 id="question"></h2>
+      <p id="question-rate"></p>
     </div>
 
     <div id="choices"></div>
@@ -327,6 +329,7 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
+  <script src="../../stats.js"></script>
   <script src="unit-data.js"></script>
   <script>
     const MODE_NAMES = { choice: '選択式', input: '記入式' };
@@ -473,6 +476,7 @@
       $('progress-bar').style.width = `${index / questions.length * 100}%`;
       $('score').textContent = score;
       $('question').textContent = q.q;
+      showQuestionRate(q);
       resetMemo(q);
       $('feedback').replaceChildren();
       $('hint-btn').hidden = false;
@@ -643,10 +647,16 @@
     $('memo-clear').addEventListener('click', () => { memoLines = []; setMemoTool(false); drawMemo(); });
     window.addEventListener('resize', () => { if (memo.open) drawMemo(); });
 
+    // 数字は毎回変わるので、同じ種類の問題（ひな形）ごとに正解率を記録する
+    const statsKey = q => `math/units/${unitTemplateId(q.template)}`;
+    const showQuestionRate = q => { $('question-rate').textContent = `この種類の問題の${studyStats.text(statsKey(q))}`; };
+
     function finishQuestion(isCorrect) {
       const q = questions[index];
       if (isCorrect) score++;
       else mistakes.push(q);
+      studyStats.record(statsKey(q), isCorrect);
+      showQuestionRate(q);
       $('score').textContent = score;
       $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
       $('hint-btn').hidden = true;

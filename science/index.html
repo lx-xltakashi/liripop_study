@@ -11,10 +11,19 @@
     <a class="back" href="../">← 科目をえらぶ</a>
     <h1>理科</h1>
     <p class="lead">項目をえらんでね</p>
+    <p class="subject-rate">理科の<span data-stats="science"></span></p>
 
     <ul class="menu">
-      <li><a class="card" href="constellations/"><span>星座<small>星座の名前・見える季節のクイズ</small></span></a></li>
+      <li><a class="card" href="constellations/"><span>星座<small>星座の名前・見える季節のクイズ</small><small class="rate" data-stats="science/constellations"></small></span></a>
+        <dl class="rates">
+          <div><dt>春</dt><dd data-stats="science/constellations/春"></dd></div>
+          <div><dt>夏</dt><dd data-stats="science/constellations/夏"></dd></div>
+          <div><dt>秋</dt><dd data-stats="science/constellations/秋"></dd></div>
+          <div><dt>冬</dt><dd data-stats="science/constellations/冬"></dd></div>
+        </dl>
+      </li>
     </ul>
   </main>
+  <script src="../stats.js"></script>
 </body>
 </html>

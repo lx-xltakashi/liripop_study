@@ -101,10 +101,11 @@
     }
     #question { font-size: 1.5rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
     #prompt { font-size: 0.9rem; }
+    #question-rate { font-size: 0.8rem; line-height: 18px; color: var(--accent); font-weight: 700; }
     #hint-btn { padding: 9px; font-size: 1rem; }
     #hint-btn:disabled { opacity: 0.4; cursor: default; }
 
-    #figure svg { display: block; width: 100%; height: clamp(140px, 100dvh - 510px, 340px); margin-bottom: 8px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #1d3a6b, #0a1730); }
+    #figure svg { display: block; width: 100%; height: clamp(140px, 100dvh - 528px, 340px); margin-bottom: 8px; border-radius: 14px; background: radial-gradient(circle at 50% 30%, #1d3a6b, #0a1730); }
     #figure line { stroke: #7fa6d8; stroke-width: 0.8; opacity: 0.8; }
 
     #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -199,6 +200,7 @@
       <div id="figure"></div>
       <h2 id="question"></h2>
       <p id="prompt" class="muted"></p>
+      <p id="question-rate"></p>
     </div>
 
     <div id="choices"></div>
@@ -222,6 +224,7 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
+  <script src="../../stats.js"></script>
   <script src="constellation-data.js"></script>
   <script>
     const ALL = window.CONSTELLATIONS;
@@ -346,6 +349,7 @@
       $('question').hidden = mode === 'name';
       $('question').textContent = mode === 'name' ? '' : q.name;
       $('prompt').textContent = PROMPTS[mode];
+      showQuestionRate(q);
       $('feedback').replaceChildren();
       $('hint-btn').hidden = $('hint-btn').disabled = false;
       $('next-btn').classList.remove('show');
@@ -427,10 +431,16 @@
       $('hint-btn').disabled = true;
     }
 
+    // 正解率の記録に使うキー
+    const statsKey = q => `science/constellations/${q.season}/${mode}/${q.name}`;
+    const showQuestionRate = q => { $('question-rate').textContent = `この問題の${studyStats.text(statsKey(q))}`; };
+
     function finishQuestion(isCorrect) {
       const q = questions[index];
       if (isCorrect) score++;
       else mistakes.push(q);
+      studyStats.record(statsKey(q), isCorrect);
+      showQuestionRate(q);
       $('score').textContent = score;
       $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
       $('hint-btn').hidden = true;

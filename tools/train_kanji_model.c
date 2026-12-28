@@ -5,9 +5,14 @@
 //   EPOCHS=4 /tmp/train eval             手書き風書体を学習から外して精度を測る (約40秒)
 //   /tmp/train final ../social/prefectures/kanji-model.js   全書体で学習して書き出す
 //
+// 対象の字をしぼったモデル (../japanese/kanji/kanji-model.js) は、CHARS に字を並べて作る。
+//   export CHARS=$(perl -CSD -ne 'print $1 if /^\s*`?(\p{Han}):/' ../japanese/kanji/kanji-data.js)
+//   /tmp/train eval                      判定基準ごとの精度と、まちがえやすい字の組を表示する
+//   /tmp/train final ../japanese/kanji/kanji-model.js
+//
 // 字形を細線化して線の骨格にし、画に分けて手書きのように崩してから 64x64 の画像にする。
 // 画像から方向別の勾配特徴 (8方向 x 8x8) を取り、2層のニューラルネットで分類する。
-// features() は social/prefectures/index.html の extractFeatures() と同じ計算でなければならない。
+// features() は handwriting.js の extractFeatures() と同じ計算でなければならない。
 #include <Accelerate/Accelerate.h>
 #include <CoreText/CoreText.h>
 #include <dispatch/dispatch.h>
@@ -187,7 +192,7 @@ static void sample(const Glyph *g, uint32_t *s, float k, int loose, float *out) 
     for (int j = 0; j < 2 * g->ns; j++) { int z = g->end[j]; if (z < 0 || j / 2 == i || sj[j / 2][4]) continue; float d = hypotf(g->p[2 * z] - g->p[2 * from], g->p[2 * z + 1] - g->p[2 * from + 1]); if (d > 4 && d < best) best = d, bj = z, bs = j / 2; }
     if (bj >= 0) { PUT(from, i); PUT(bj, bs); } }
   if (!ne) { memset(out, 0, FEAT * 4); return; }
-  // social/prefectures/index.html の renderInk() と同じ正規化: 長辺を56に、短辺は縦横比の平方根
+  // handwriting.js の renderInk() と同じ正規化: 長辺を56に、短辺は縦横比の平方根
   float w = fmaxf(x1 - x0, 1), h = fmaxf(y1 - y0, 1), L = fmaxf(w, h), kx = 56 * sqrtf(w / L) / w, ky = 56 * sqrtf(h / L) / h;
   float R = 1.5f + rs(s, 0.35f) * (k > 0), mx = (x0 + x1) / 2, my = (y0 + y1) / 2; memset(im, 0, sizeof im);
   for (int i = 0; i < ne; i += 4) {
@@ -210,6 +215,23 @@ typedef struct { float *w, *g, *m, *v; int n; } Par;
 static void adam(Par *p, float lr, int t) { float c1 = 1 - powf(.9f, t), c2 = 1 - powf(.999f, t); float *w = p->w, *g = p->g, *m = p->m, *v = p->v;
   for (int i = 0; i < p->n; i++) { m[i] = .9f * m[i] + .1f * g[i]; v[i] = .999f * v[i] + .001f * g[i] * g[i]; w[i] -= lr * (m[i] / c1 / (sqrtf(v[i] / c2) + 1e-6f) + 1e-3f * w[i]); } }
 
+// CHARS を指定したとき: 1位とのスコア差が gap 以内なら正解とし、まちがえやすい組の字に strict を超えて負けていたら不正解とする。
+// accept は正しい字を受理する率、false は書いた字1つにつき受理してしまう別の字の数
+static void schoolReport(float *x, float *h, float *z) {
+  int cap = F * C * 6, n = 0, *ys = malloc(cap * 4); float *d = malloc((size_t)MIN(cap, 8 * C * 6) * C * 4); uint32_t s = 777;
+  for (int f = 0, hand = 0; f < F; f++) if (held[f] && hand++ < 8) for (int y = 0; y < C; y++) if (glyphs[f * C + y].n) for (int r = 0; r < 6; r++) {
+    sample(&glyphs[f * C + y], &s, r % 2 ? 1.5f : 0.75f, 1, x); forward(x, 1, h, z); float m; vDSP_maxv(z, 1, &m, C); for (int c = 0; c < C; c++) d[(size_t)n * C + c] = m - z[c]; ys[n++] = y; }
+  uint8_t *pair = malloc(C * C); float *rate = malloc(C * C * 4); int *cnt = malloc(C * 4);
+  for (float gap = 2; gap <= 4; gap += 0.5f) { memset(rate, 0, C * C * 4); memset(cnt, 0, C * 4); int np = 0;
+    for (int i = 0; i < n; i += 2) { cnt[ys[i]]++; for (int o = 0; o < C; o++) if (o != ys[i] && d[(size_t)i * C + o] <= gap) rate[o * C + ys[i]]++; }
+    for (int a = 0; a < C; a++) for (int b = 0; b < C; b++) { float r = fmaxf(rate[a * C + b] / (cnt[b] + 0.01f), rate[b * C + a] / (cnt[a] + 0.01f)); pair[a * C + b] = a != b && r >= 0.2f; np += a < b && pair[a * C + b]; }
+    for (float strict = 0; strict <= 1; strict += 0.5f) { printf("gap %.1f strict %.1f", gap, strict);
+      for (int lv = 0; lv < 2; lv++) { int ok = 0, bad = 0, sim = 0; for (int i = lv; i < n; i += 2) { float *k = d + (size_t)i * C; for (int o = 0; o < C; o++) if (k[o] <= gap) { int a = 1; for (int b = 0; b < C && a; b++) a = !(pair[o * C + b] && k[o] - k[b] > strict); if (o == ys[i]) ok += a; else bad += a, sim += a && pair[o * C + ys[i]]; } }
+        printf(" | distort %.2f accept %.4f false %.3f (similar %.3f)", lv ? 1.5 : 0.75, ok / (n / 2.0), bad / (n / 2.0), sim / (n / 2.0)); }
+      printf("\n"); }
+    printf("PAIRS gap %.1f (%d):", gap, np); for (int a = 0; a < C; a++) for (int b = a + 1; b < C; b++) if (pair[a * C + b]) { UniChar u[2] = {chars[a], chars[b]}; char o[16]; CFStringGetCString(CFStringCreateWithCharacters(0, u, 2), o, 16, kCFStringEncodingUTF8); printf(" %s", o); } printf("\n"); }
+}
+
 static void b64(FILE *f, const uint8_t *d, int n) { const char *T = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
   for (int i = 0; i < n; i += 3) { int v = d[i] << 16 | (i + 1 < n ? d[i + 1] << 8 : 0) | (i + 2 < n ? d[i + 2] : 0);
     fputc(T[v >> 18], f); fputc(T[v >> 12 & 63], f); fputc(i + 1 < n ? T[v >> 6 & 63] : '=', f); fputc(i + 2 < n ? T[v & 63] : '=', f); } }
@@ -220,17 +242,20 @@ static void writeQ(FILE *f, const char *k, const float *w, int rows, int cols) {
 
 int main(int argc, char **argv) {
   int final = argc > 2 && !strcmp(argv[1], "final"), epochs = getenv("EPOCHS") ? atoi(getenv("EPOCHS")) : 16;
-  // 対象: JIS第1水準漢字 + 「さいたま」
-  UniChar extra[] = {0x3055, 0x3044, 0x305F, 0x307E}; for (int i = 0; i < 4; i++) chars[C++] = extra[i];
-  for (int r = 16; r <= 47; r++) for (int c = 1; c <= 94; c++) { UInt8 b[2] = {r + 0xA0, c + 0xA0}; CFStringRef s = CFStringCreateWithBytes(0, b, 2, kCFStringEncodingEUC_JP, 0); if (s && CFStringGetLength(s) == 1) chars[C++] = CFStringGetCharacterAtIndex(s, 0); }
+  const char *only = getenv("CHARS");   // 対象の字 (なければ JIS第1水準漢字 + 「さいたま」)
+  if (only) { CFStringRef s = CFStringCreateWithCString(0, only, kCFStringEncodingUTF8); for (int i = 0; i < CFStringGetLength(s); i++) chars[C++] = CFStringGetCharacterAtIndex(s, i); }
+  else {
+    UniChar extra[] = {0x3055, 0x3044, 0x305F, 0x307E}; for (int i = 0; i < 4; i++) chars[C++] = extra[i];
+    for (int r = 16; r <= 47; r++) for (int c = 1; c <= 94; c++) { UInt8 b[2] = {r + 0xA0, c + 0xA0}; CFStringRef s = CFStringCreateWithBytes(0, b, 2, kCFStringEncodingEUC_JP, 0); if (s && CFStringGetLength(s) == 1) chars[C++] = CFStringGetCharacterAtIndex(s, 0); }
+  }
   // 評価用: クイズの答えに出る文字
   CFStringRef ans = CFSTR("さいたま札幌青森盛岡仙台秋田山形福島水戸宇都宮前橋千葉東京新宿横浜新潟富山金沢福井甲府長野岐阜静岡名古屋津大京都阪神戸奈良和歌鳥取松江広口徳高知佐賀長崎熊本分鹿児那覇北海道岩手城茨栃木群馬埼玉神川石梨愛三重滋兵庫根香媛縄沖");
-  uint8_t *isAns = calloc(C, 1); int na = 0; for (int i = 0; i < CFStringGetLength(ans); i++) { int hit = 0; for (int c = 0; c < C; c++) if (chars[c] == CFStringGetCharacterAtIndex(ans, i)) { na += !isAns[c]; isAns[c] = 1; hit = 1; } if (!hit) fprintf(stderr, "MISSING char %d\n", i); }
+  uint8_t *isAns = calloc(C, 1); int na = 0; for (int i = 0; i < CFStringGetLength(ans); i++) { int hit = 0; for (int c = 0; c < C; c++) if (chars[c] == CFStringGetCharacterAtIndex(ans, i)) { na += !isAns[c]; isAns[c] = 1; hit = 1; } if (!hit && !only) fprintf(stderr, "MISSING char %d\n", i); }
   const int ansRep = 4;   // クイズの答えに出る字を重点的に学習する回数
   loadFonts(); glyphs = calloc((size_t)F * C, sizeof(Glyph));
   dispatch_apply(F, dispatch_get_global_queue(0, 0), ^(size_t f) { for (int c = 0; c < C; c++) makeGlyph(fonts[f], chars[c], &glyphs[f * C + c]); });
   uint32_t *tr = malloc((size_t)F * C * 12), *te = malloc((size_t)F * C * 4); int nt = 0, ne = 0;
-  for (int f = 0; f < F; f++) for (int c = 0; c < C; c++) if (glyphs[f * C + c].n) { if (final || !held[f]) { int rep = (held[f] ? 3 : 1) * (isAns[c] ? ansRep : 1); while (rep--) tr[nt++] = f * C + c; } if (held[f]) te[ne++] = f * C + c; }
+  for (int f = 0; f < F; f++) for (int c = 0; c < C; c++) if (glyphs[f * C + c].n) { if (final || !held[f]) { int rep = (held[f] ? 3 : 1) * (isAns[c] && !only ? ansRep : 1); while (rep--) tr[nt++] = f * C + c; } if (held[f]) te[ne++] = f * C + c; }
   fprintf(stderr, "classes %d (answers %d), train %d, held-out %d\n", C, na, nt, ne);
   W2 = calloc((size_t)C * HID, 4); B2 = calloc(C, 4); uint32_t seed = 12345;
   for (int i = 0; i < FEAT * HID; i++) W1[i] = gauss(&seed) * sqrtf(2.0f / FEAT); for (int i = 0; i < C * HID; i++) W2[i] = gauss(&seed) * 0.02f;
@@ -255,11 +280,13 @@ int main(int argc, char **argv) {
     for (int b = 0; b < ne; b += BATCH) { int n = MIN(BATCH, ne - b); dispatch_apply(n, dispatch_get_global_queue(0, 0), ^(size_t i) { uint32_t s = 99 + (b + (uint32_t)i) * 2654435761u; for (int q = 0; q < 5; q++) rnd(&s); sample(&glyphs[te[b + i]], &s, k, ls, x + i * FEAT); });
       forward(x, n, h, z); for (int i = 0; i < n; i++) { int y = te[b + i] % C, rk = 0; float *r = z + (size_t)i * C; for (int c = 0; c < C; c++) rk += r[c] > r[y]; for (int a = 0; a <= isAns[y]; a++) { cnt[a]++; top[a][0] += rk < 1; top[a][1] += rk < 3; top[a][2] += rk < 5; top[a][3] += rk < 10; } } }
     for (int a = 0; a < 2; a++) printf("loose %d distort %.2f %s n=%d top1 %.3f top3 %.3f top5 %.3f top10 %.3f\n", ls, k, a ? "answers" : "all    ", cnt[a], (double)top[a][0] / cnt[a], (double)top[a][1] / cnt[a], (double)top[a][2] / cnt[a], (double)top[a][3] / cnt[a]); }
+  if (only) schoolReport(x, h, z);
+  else {
   // 判定基準: 1位とのスコア差が gap 以内なら正解とするとき、正しい字を受理する率と、似た別の字を受理してしまう率
   CFStringRef prs = CFSTR("埼崎崎埼阪坂大犬大太千干千手水氷津律鳥島鳥烏岡岩岐枝福副徳得熊態宮官城域梨利潟湯滋磁媛援縄網幌晃仙化橋矯松枚取恥佐左賀貿茨芙栃析奈余良食森林山出金全野町名各古占屋居長表分公形刑秋和札礼盛盗");
   // other は、答えに出る別の字 (よその地名など) を受理してしまう率
   int ids[300], nid = 0; for (int c = 0; c < C; c++) if (isAns[c]) ids[nid++] = c;
-  // social/prefectures/index.html の matches() と同じ判定: 1位との差が gap 以内で、かつ似た字に strict を超えて負けていないこと
+  // handwriting.js の matches() と同じ判定: 1位との差が gap 以内で、かつ似た字に strict を超えて負けていないこと
   static int sim[5000][4], ns[5000]; for (int i = 0; i + 1 < CFStringGetLength(prs); i += 2) { int id[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int c = 0; c < C; c++) if (chars[c] == CFStringGetCharacterAtIndex(prs, i + j)) id[j] = c; if (id[0] >= 0 && id[1] >= 0) for (int j = 0; j < 2; j++) sim[id[j]][ns[id[j]]++] = id[!j]; }
   for (int ls = 0; ls < 2; ls++) for (int lv = 1; lv < 3; lv++) for (int gi = 0; gi < 3; gi++) for (int si = 0; si < 3; si++) { float gap = 4 + gi * 0.5f, strict = si * 0.5f; int cnt[2] = {0}, ok[2] = {0}; uint32_t s = 777;
     for (int f = 0; f < F; f++) if (held[f]) for (int y = 0; y < C; y++) { int tg[5], kinds[5], nt2 = 0; if (isAns[y]) tg[nt2] = y, kinds[nt2++] = 0; for (int j = 0; j < ns[y]; j++) if (isAns[sim[y][j]]) tg[nt2] = sim[y][j], kinds[nt2++] = 1;
@@ -273,6 +300,7 @@ int main(int argc, char **argv) {
     for (int i = 0; i + 1 < CFStringGetLength(prs); i += 2) { int id[2] = {-1, -1}; for (int j = 0; j < 2; j++) for (int c = 0; c < C; c++) if (chars[c] == CFStringGetCharacterAtIndex(prs, i + j)) id[j] = c; if (id[0] < 0 || id[1] < 0) continue;
       for (int f = 0; f < F; f++) if (held[f]) { Glyph *g = &glyphs[f * C + id[1]]; if (!g->n) continue; for (int r = 0; r < 4; r++) { sample(g, &s, lv * 0.75f, ls, x); forward(x, 1, h, z); float m; vDSP_maxv(z, 1, &m, C); fn++; for (int t = 0; t < 16; t++) fa[t] += m - z[id[0]] <= t * 0.5f; } } }
     printf("loose %d distort %.2f\n", ls, lv * 0.75f); for (int t = 0; t < 16; t++) printf("  gap %.1f correct %.3f similar %.3f other %.5f\n", t * 0.5f, (double)ta[t] / tn, (double)fa[t] / fn, (double)oa[t] / on); }
+  }
   if (final) { FILE *f = fopen(argv[2], "w"); fprintf(f, "// tools/train_kanji_model.c が生成した手書き漢字認識モデル。直接編集しないこと。\nwindow.KANJI_MODEL = {\n  hidden: %d,\n  chars: '", HID);
     CFStringRef s = CFStringCreateWithCharacters(0, chars, C); char *u = malloc(C * 4); CFStringGetCString(s, u, C * 4, kCFStringEncodingUTF8); fprintf(f, "%s',\n", u);
     float *T1 = malloc(FEAT * HID * 4); for (int i = 0; i < FEAT; i++) for (int j = 0; j < HID; j++) T1[j * FEAT + i] = W1[i * HID + j];

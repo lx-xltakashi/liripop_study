@@ -11,10 +11,22 @@
     <a class="back" href="../">← 科目をえらぶ</a>
     <h1>社会</h1>
     <p class="lead">項目をえらんでね</p>
+    <p class="subject-rate">社会の<span data-stats="social"></span></p>
 
     <ul class="menu">
-      <li><a class="card" href="prefectures/"><span>都道府県<small>県庁所在地・白地図・県の形のクイズ</small></span></a></li>
+      <li><a class="card" href="prefectures/"><span>都道府県<small>県庁所在地・白地図・県の形のクイズ</small><small class="rate" data-stats="social/prefectures"></small></span></a>
+        <dl class="rates">
+          <div><dt>北海道・東北</dt><dd data-stats="social/prefectures/北海道・東北"></dd></div>
+          <div><dt>関東</dt><dd data-stats="social/prefectures/関東"></dd></div>
+          <div><dt>中部</dt><dd data-stats="social/prefectures/中部"></dd></div>
+          <div><dt>近畿</dt><dd data-stats="social/prefectures/近畿"></dd></div>
+          <div><dt>中国</dt><dd data-stats="social/prefectures/中国"></dd></div>
+          <div><dt>四国</dt><dd data-stats="social/prefectures/四国"></dd></div>
+          <div><dt>九州・沖縄</dt><dd data-stats="social/prefectures/九州・沖縄"></dd></div>
+        </dl>
+      </li>
     </ul>
   </main>
+  <script src="../stats.js"></script>
 </body>
 </html>

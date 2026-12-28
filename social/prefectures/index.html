@@ -124,14 +124,15 @@
     }
     #question { font-size: 2rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; }
     #prompt { font-size: 0.9rem; }
+    #question-rate { font-size: 0.8rem; line-height: 18px; color: var(--accent); font-weight: 700; }
     #prompt.hint { color: var(--accent); font-weight: 700; }
     #hint-btn { padding: 9px; font-size: 1rem; }
     #hint-btn:disabled { opacity: 0.4; cursor: default; }
 
     #question-card.with-figure { position: relative; padding: 10px; }
-    #figure svg { display: block; width: 100%; height: clamp(110px, 100dvh - 450px, 340px); }
-    #quiz-screen.writing #figure svg { height: clamp(90px, min(20dvh, 100dvh - 460px), 190px); }
-    #quiz-screen.writing .with-figure ~ #writer #pad { width: clamp(130px, 80dvh - 280px, min(100vw - 126px, 300px)); }
+    #figure svg { display: block; width: 100%; height: clamp(110px, 100dvh - 468px, 340px); }
+    #quiz-screen.writing #figure svg { height: clamp(90px, min(20dvh, 100dvh - 478px), 190px); }
+    #quiz-screen.writing .with-figure ~ #writer #pad { width: clamp(130px, 80dvh - 298px, min(100vw - 126px, 300px)); }
     #figure path { fill: #cfe4f7; stroke: #5d86ab; stroke-width: 0.7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
     #figure path.target { fill: #f0592a; stroke: #f0592a; }
     #figure path:only-child { fill: #2f86d8; stroke: none; }
@@ -174,7 +175,7 @@
     #pad-area { display: grid; grid-template-columns: auto 78px; justify-content: center; gap: 10px 8px; margin-top: 10px; }
     #write-btn { grid-column: 1 / -1; }
     #pad {
-      width: clamp(150px, 100dvh - 320px, min(100vw - 126px, 340px));
+      width: clamp(150px, 100dvh - 338px, min(100vw - 126px, 340px));
       aspect-ratio: 1;
       border: 2px solid var(--line);
       border-radius: 20px;
@@ -302,6 +303,7 @@
       <div id="figure" hidden></div>
       <button id="zoom-btn" hidden></button>
       <p id="prompt" class="muted"></p>
+      <p id="question-rate"></p>
     </div>
 
     <div id="choices"></div>
@@ -341,6 +343,8 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
+  <script src="../../stats.js"></script>
+  <script src="../../handwriting.js"></script>
   <script src="map-data.js"></script>
   <script src="kanji-model.js"></script>
   <script>
@@ -415,6 +419,8 @@
         ({ pref, prefKana, capital, capitalKana, cities: cities.split(' '), regionId })));
 
     // 四国は4県しかなく選択肢が毎回同じになるので、選択肢を作るときは中国と四国を同じ地方として扱う
+    // 正解率の記録に使う。並びは REGIONS と同じ
+    const REGION_NAMES = ['北海道・東北', '関東', '中部', '近畿', '中国', '四国', '九州・沖縄'];
     const CHUGOKU = 4, SHIKOKU = 5;
     const choiceRegion = p => p.regionId === SHIKOKU ? CHUGOKU : p.regionId;
 
@@ -620,6 +626,7 @@
       if (method === 'write') startWriting(q);
       else showChoices(q);
       for (let i = 0; i < usedHints; i++) applyHint();
+      showQuestionRate(q);
       saveProgress(index);
     }
 
@@ -734,11 +741,16 @@
       saveProgress(index);
     }
 
+    const statsKey = q => `social/prefectures/${REGION_NAMES[q.regionId]}/${mode}/${q.pref}`;
+    const showQuestionRate = q => { $('question-rate').textContent = `この問題の${studyStats.text(statsKey(q))}`; };
+
     function finishQuestion(isCorrect, note = '') {
       const q = questions[index];
       if (isCorrect) score++;
       else mistakes.push(q);
       $('score').textContent = score;
+      studyStats.record(statsKey(q), isCorrect);
+      showQuestionRate(q);
       showFeedback(isCorrect, note);
       $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
       $('hint-btn').hidden = true;
@@ -762,26 +774,17 @@
     }
 
     /* ── 手書き入力 ── */
+    const { drawInk, createRecognizer } = window.Handwriting;
+    const { recognize, matches } = createRecognizer(window.KANJI_MODEL, {
+      gap: 5,
+      similarGap: 0.5,
+      similar: '埼崎 崎埼 阪坂 大犬 大太 千干 千手 水氷 津律 鳥島 鳥烏 岡岩 岐枝 福副 徳得 熊態 宮官 城域 梨利 潟湯 滋磁 媛援 縄網 幌晃 仙化 橋矯 松枚 取恥 佐左 賀貿 茨芙 栃析 奈余 良食 森林 山出 金全 野町 名各 古占 屋居 長表 分公 形刑 秋和 札礼 盛盗',
+    });
     // strokes[文字の位置] = [線, …]、線 = [[x, y], …]（座標は 0〜1）
     let strokes = [];
     let slot = 0;
     let drawing = null;
     const pad = $('pad');
-
-    function drawInk(canvas, ink, lineWidth) {
-      const ctx = canvas.getContext('2d');
-      const size = canvas.width;
-      ctx.clearRect(0, 0, size, size);
-      ctx.lineWidth = lineWidth * size;
-      ctx.lineCap = ctx.lineJoin = 'round';
-      ctx.strokeStyle = '#17324d';
-      ink.forEach(line => {
-        ctx.beginPath();
-        ctx.moveTo(line[0][0] * size, line[0][1] * size);
-        line.forEach(([x, y]) => ctx.lineTo(x * size, y * size));
-        ctx.stroke();
-      });
-    }
 
     // 末尾の「市・区・都・道・府・県」は書かなくてよい
     function writtenAnswers(q) {
@@ -883,107 +886,15 @@
 
     // 読み取りを誤ったときに、自己申告で正解に直す
     function overrideResult() {
-      mistakes.pop();
+      const q = mistakes.pop();
+      studyStats.correctLast(statsKey(q));
+      showQuestionRate(q);
       score++;
       $('score').textContent = score;
       $('override-btn').hidden = true;
       saveProgress(index + 1);
       showFeedback(true, '');
       $('next-btn').focus();
-    }
-
-    /* ── 手書き文字の画像認識 ── */
-    // 書いた字を 64x64 の画像にし、線の向きの分布 (8方向 x 8x8マス) から文字を分類する。
-    // 計算は tools/train_kanji_model.c と一致させること。
-    const IMG = 64;
-    const MATCH_GAP = 5;      // 1位とのスコア差がこれ以内なら、書けていると判定する
-    const SIMILAR_GAP = 0.5;  // ただし下の似た字には、これより大きく負けていたら別の字とみなす
-    const SIMILAR = '埼崎 崎埼 阪坂 大犬 大太 千干 千手 水氷 津律 鳥島 鳥烏 岡岩 岐枝 福副 徳得 熊態 宮官 城域 梨利 潟湯 滋磁 媛援 縄網 幌晃 仙化 橋矯 松枚 取恥 佐左 賀貿 茨芙 栃析 奈余 良食 森林 山出 金全 野町 名各 古占 屋居 長表 分公 形刑 秋和 札礼 盛盗'.split(' ');
-    let model = null;
-
-    function loadModel() {
-      const m = window.KANJI_MODEL;
-      const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer;
-      const floats = text => new Float32Array(bytes(text));
-      return {
-        chars: [...m.chars], hidden: m.hidden,
-        w1: new Int8Array(bytes(m.w1)), s1: floats(m.w1Scale), b1: floats(m.b1),
-        w2: new Int8Array(bytes(m.w2)), s2: floats(m.w2Scale), b2: floats(m.b2),
-      };
-    }
-
-    // 位置と大きさをそろえて画像にする
-    function renderInk(ink) {
-      const points = ink.flat().map(([x, y]) => [x * 96, y * 96]);
-      const xs = points.map(p => p[0]), ys = points.map(p => p[1]);
-      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-      const w = Math.max(x1 - x0, 1), h = Math.max(y1 - y0, 1), long = Math.max(w, h);
-      const kx = 56 * Math.sqrt(w / long) / w, ky = 56 * Math.sqrt(h / long) / h;
-      const fit = ([x, y]) => [
-        ((x * 96 - (x0 + x1) / 2) * kx + IMG / 2) / IMG,
-        ((y * 96 - (y0 + y1) / 2) * ky + IMG / 2) / IMG,
-      ];
-      const canvas = document.createElement('canvas');
-      canvas.width = canvas.height = IMG;
-      const ctx = canvas.getContext('2d', { willReadFrequently: true });
-      drawInk(canvas, ink.map(line => line.map(fit)), 3 / IMG);
-      const rgba = ctx.getImageData(0, 0, IMG, IMG).data;
-      return Float32Array.from({ length: IMG * IMG }, (_, i) => rgba[i * 4 + 3] / 255);
-    }
-
-    function extractFeatures(im) {
-      const N = IMG, blur = new Float32Array(N * N), out = new Float32Array(512);
-      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-        const i = y * N + x;
-        blur[i] = (4 * im[i] + 2 * (im[i - 1] + im[i + 1] + im[i - N] + im[i + N])
-          + im[i - N - 1] + im[i - N + 1] + im[i + N - 1] + im[i + N + 1]) / 16;
-      }
-      for (let y = 1; y < N - 1; y++) for (let x = 1; x < N - 1; x++) {
-        const i = y * N + x, b = blur;
-        const gx = b[i - N + 1] + 2 * b[i + 1] + b[i + N + 1] - b[i - N - 1] - 2 * b[i - 1] - b[i + N - 1];
-        const gy = b[i + N - 1] + 2 * b[i + N] + b[i + N + 1] - b[i - N - 1] - 2 * b[i - N] - b[i - N + 1];
-        const mag = Math.hypot(gx, gy);
-        if (mag < 1e-4) continue;
-        let angle = Math.atan2(gy, gx) * 4 / Math.PI;
-        if (angle < 0) angle += 8;
-        const d = Math.floor(angle), fd = angle - d;
-        const cx = (x + 0.5) / 8 - 0.5, cy = (y + 0.5) / 8 - 0.5;
-        const ix = Math.floor(cx), iy = Math.floor(cy);
-        for (let j = 0; j < 2; j++) for (let k = 0; k < 2; k++) {
-          const X = ix + k, Y = iy + j;
-          if (X < 0 || Y < 0 || X > 7 || Y > 7) continue;
-          const weight = mag * (k ? cx - ix : 1 - cx + ix) * (j ? cy - iy : 1 - cy + iy);
-          const cell = (Y * 8 + X) * 8;
-          out[cell + d % 8] += weight * (1 - fd);
-          out[cell + (d + 1) % 8] += weight * fd;
-        }
-      }
-      const scale = 16 / Math.sqrt(out.reduce((sum, v) => sum + v, 0) + 1e-6);
-      return out.map(v => Math.sqrt(v) * scale);
-    }
-
-    function dense(input, weights, scales, biases) {
-      const n = input.length;
-      return biases.map((bias, row) => {
-        let sum = 0;
-        for (let i = 0, w = row * n; i < n; i++, w++) sum += weights[w] * input[i];
-        return sum * scales[row] + bias;
-      });
-    }
-
-    function recognize(ink) {
-      model ||= loadModel();
-      const hidden = dense(extractFeatures(renderInk(ink)), model.w1, model.s1, model.b1).map(v => Math.max(0, v));
-      const scores = dense(hidden, model.w2, model.s2, model.b2);
-      const max = scores.reduce((a, b) => Math.max(a, b));
-      return { scores, max, best: model.chars[scores.indexOf(max)] };
-    }
-
-    function matches(result, ch) {
-      const scoreOf = c => result.scores[model.chars.indexOf(c)];
-      const score = scoreOf(ch);
-      return result.max - score <= MATCH_GAP && SIMILAR.every(pair =>
-        !pair.includes(ch) || scoreOf(pair.replace(ch, '')) - score <= SIMILAR_GAP);
     }
 
     function next() {

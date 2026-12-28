@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>漢字 | liripop study</title>
+  <style>
+    :root {
+      --text: #17324d;
+      --muted: #4a6580;
+      --card: #ffffff;
+      --line: #bcd6ee;
+      --accent: #1763b6;
+      --accent-soft: #d8eafc;
+      --correct: #2e7d4f;
+      --correct-soft: #dcf3df;
+      --wrong: #cf2f2f;
+      --wrong-soft: #ffdcd6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #f5fbff 0%, #e3f2ff 50%, #cbe5fd 100%) fixed;
+      min-height: 100dvh;
+      color: var(--text);
+    }
+
+    button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible + span { outline: 3px solid #f5a623; outline-offset: 3px; }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 10px 20px 12px;
+    }
+    .screen.show { display: flex; }
+
+    .muted { color: var(--muted); }
+
+    .primary-btn, .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .primary-btn { border: none; color: #fff; background: linear-gradient(135deg, #2f8fe6, #1b6ec9); box-shadow: 0 6px 18px rgba(23,99,182,0.25); }
+    .secondary-btn { background: var(--card); border: 1px solid var(--line); }
+
+    /* ── トップ ── */
+    #top-screen { gap: clamp(8px, 2dvh, 14px); }
+    #top-screen header { position: relative; text-align: center; }
+    .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
+    .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .options span { padding: clamp(6px, 100dvh / 18 - 25px, 11px) 6px; }
+    #top-screen .options.grid { gap: 8px; }
+    .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .pair .options { gap: 6px; }
+    .pair .options span { font-size: 0.95rem; white-space: nowrap; }
+    #top-screen .options.areas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #top-screen .options.areas label { display: flex; }
+    #top-screen .options.areas span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 3px 2px;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      border-radius: 12px;
+    }
+
+    fieldset { border: none; }
+    legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+    .options { display: flex; gap: 10px; }
+    .options.grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .options.grid span { line-height: 1.4; }
+    .options label { flex: 1; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; }
+    .options span {
+      display: block;
+      padding: 16px;
+      text-align: center;
+      font-weight: 700;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+    }
+    .options input:checked + span, .options.fixed span { border-color: var(--accent); background: var(--accent-soft); }
+    #best:empty { display: none; }
+    #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+
+    /* ── 続きから ── */
+    #resume-screen { justify-content: center; gap: 12px; }
+    #resume-card { padding: 20px 16px; margin-bottom: 8px; text-align: center; line-height: 1.7; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+    #resume-card h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    #resume-position { color: var(--accent); font-weight: 700; }
+
+    /* ── クイズ ── */
+    #quiz-screen { gap: 10px; }  /* 手書き欄の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    #quit-btn { background: none; border: none; padding: 6px 8px 6px 0; font-size: 0.95rem; }
+    #score { color: var(--accent); }
+    #progress-track { height: 8px; border-radius: 999px; background: #cfe3f5; overflow: hidden; }
+    #progress-bar { height: 100%; width: 0; background: #2f8fe6; transition: width 0.3s; }
+
+    #question-card {
+      padding: 14px 16px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+    }
+    #question { font-size: 1.6rem; font-weight: 700; line-height: 1.5; margin-bottom: 4px; }
+    #question mark { padding: 0 2px; color: var(--accent); font-weight: 900; background: none; border-bottom: 3px solid #f5a623; }
+    #prompt { font-size: 0.9rem; }
+    /* ヒント: 漢字の上半分だけを見せる */
+    #half { display: block; height: 1.4rem; margin-bottom: 6px; font-size: 2.4rem; line-height: 2.8rem; letter-spacing: 0.1em; overflow: hidden; }
+    #half, #question, #feedback .word { font-family: 'YuKyokasho Yoko', 'YuKyokasho', 'Klee One', 'Klee', -apple-system, sans-serif; }
+    #feedback .word { font-size: 1.8rem; font-weight: 700; line-height: 1.4; }
+    #question-rate { font-size: 0.8rem; line-height: 18px; color: var(--accent); font-weight: 700; }
+    #prompt.hint { color: var(--accent); font-weight: 700; }
+    #hint-btn { padding: 9px; font-size: 1rem; }
+    #hint-btn:disabled { opacity: 0.4; cursor: default; }
+
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice {
+      min-height: 58px;
+      padding: 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+    }
+    .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.removed { opacity: 0.3; text-decoration: line-through; }
+    .choice.correct { opacity: 1; background: var(--correct-soft); border-color: var(--correct); }
+    .choice.wrong { opacity: 1; background: var(--wrong-soft); border-color: var(--wrong); }
+
+    /* ── 手書き ── */
+    #slots { display: flex; justify-content: center; align-items: center; gap: 8px; font-size: 1.6rem; font-weight: 800; }
+    .slot { width: 48px; height: 48px; padding: 0; background: #fff; border: 3px solid var(--line); border-radius: 12px; overflow: hidden; }
+    .slot canvas { display: block; width: 100%; height: 100%; }
+    .slot.current { border-color: #2f8fe6; }
+    .slot.correct { border-color: var(--correct); }
+    .slot.wrong { border-color: var(--wrong); }
+    #pad-area { display: grid; grid-template-columns: auto 78px; justify-content: center; gap: 10px 8px; margin-top: 10px; }
+    #write-btn { grid-column: 1 / -1; }
+    #pad {
+      width: clamp(150px, 100dvh - 360px, min(100vw - 126px, 340px));
+      aspect-ratio: 1;
+      border: 2px solid var(--line);
+      border-radius: 20px;
+      background:
+        linear-gradient(#d9e8f6, #d9e8f6) center / 1px 100% no-repeat,
+        linear-gradient(#d9e8f6, #d9e8f6) center / 100% 1px no-repeat,
+        #fff;
+      touch-action: none;
+      cursor: crosshair;
+    }
+    .tools { display: flex; flex-direction: column; gap: 6px; }
+    .tools button {
+      flex: 1;
+      padding: 4px 2px;
+      font-size: 0.8rem;
+      font-weight: 700;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 12px;
+    }
+    .tools button:disabled, #write-btn:disabled { opacity: 0.4; cursor: default; }
+
+    #feedback { text-align: center; font-size: 0.92rem; line-height: 1.5; }
+    #feedback:empty { display: none; }
+    #feedback strong { font-size: 1.2rem; }
+
+    /* ── 結果 ── */
+    /* 間違えた問題が多いときは、一覧の中だけをスクロールさせる */
+    #result-screen { height: 100dvh; min-height: 0; gap: 10px; }
+    #result-summary { text-align: center; }
+    #result-summary h1 { font-size: 1.35rem; }
+    #result-score { font-size: 2.4rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    #mistakes { display: flex; flex-direction: column; min-height: 0; }
+    #mistakes h2 { font-size: 0.95rem; margin-bottom: 6px; }
+    #mistakes ul { overflow-y: auto; list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
+    #mistakes li { padding: 8px 0; line-height: 1.5; }
+    #mistakes li + li { border-top: 1px solid var(--line); }
+    #mistakes small { display: block; }
+
+    #result-screen button { flex-shrink: 0; }
+
+    #next-btn:not(.show) { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <main id="top-screen" class="screen show">
+    <header>
+      <a class="back" href="../">← 国語</a>
+      <h1>漢字</h1>
+    </header>
+
+    <fieldset>
+      <legend>出題形式</legend>
+      <div class="options">
+        <label><input type="radio" name="mode" value="write" checked><span>書き<br>（手書き）</span></label>
+        <label><input type="radio" name="mode" value="read"><span>読み<br>（4つからえらぶ）</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>出題範囲（複数選択できます）</legend>
+      <div class="options areas">
+        <label><input type="checkbox" name="area" value="all" checked><span>すべて</span></label>
+        <label><input type="checkbox" name="area" value="1"><span>1年生</span></label>
+        <label><input type="checkbox" name="area" value="2"><span>2年生</span></label>
+        <label><input type="checkbox" name="area" value="3"><span>3年生</span></label>
+        <label><input type="checkbox" name="area" value="4"><span>4年生</span></label>
+        <label><input type="checkbox" name="area" value="5"><span>5年生</span></label>
+        <label><input type="checkbox" name="area" value="6"><span>6年生</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>問題数</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+        <label><input type="radio" name="count" value="20"><span>20問</span></label>
+      </div>
+    </fieldset>
+
+    <div>
+      <p id="best"></p>
+      <button id="start-btn" class="primary-btn">スタート</button>
+    </div>
+  </main>
+
+  <main id="resume-screen" class="screen">
+    <a class="back" href="../">← 国語</a>
+    <div id="resume-card">
+      <h1>途中のクイズがあります</h1>
+      <p id="resume-settings" class="muted"></p>
+      <p id="resume-position"></p>
+    </div>
+    <button id="resume-btn" class="primary-btn">続きから</button>
+    <button id="restart-btn" class="secondary-btn">はじめから</button>
+    <button id="discard-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <main id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button id="quit-btn">← やめる</button>
+      <span id="progress-text"></span>
+      <span>正解 <span id="score">0</span></span>
+    </div>
+    <div id="progress-track"><div id="progress-bar"></div></div>
+
+    <div id="question-card">
+      <h2 id="question"></h2>
+      <p id="prompt" class="muted"></p>
+      <span id="half" aria-hidden="true" hidden></span>
+      <p id="question-rate"></p>
+    </div>
+
+    <div id="choices"></div>
+    <button id="hint-btn" class="secondary-btn">💡 ヒント（2択にしぼる）</button>
+
+    <div id="writer" hidden>
+      <div id="slots"></div>
+      <div id="pad-area">
+        <canvas id="pad" width="600" height="600" aria-label="手書き入力欄"></canvas>
+        <div class="tools">
+          <button id="undo-btn">一画戻す</button>
+          <button id="clear-btn">消す</button>
+          <button id="write-hint-btn">💡 ヒント</button>
+          <button id="giveup-btn">わからない</button>
+        </div>
+        <button id="write-btn" class="primary-btn"></button>
+      </div>
+    </div>
+
+    <div id="feedback" role="status"></div>
+    <button id="override-btn" class="secondary-btn" hidden>正しく書けていたので正解にする</button>
+    <button id="next-btn" class="primary-btn">次の問題へ</button>
+  </main>
+
+  <main id="result-screen" class="screen">
+    <div id="result-summary">
+      <h1 id="result-title"></h1>
+      <div id="result-score"></div>
+      <p id="result-note" class="muted"></p>
+    </div>
+    <section id="mistakes">
+      <h2>間違えた問題</h2>
+      <ul id="mistake-list"></ul>
+    </section>
+    <button id="review-btn" class="primary-btn">間違えた問題だけもう一度</button>
+    <button id="retry-btn" class="primary-btn">もう一度挑戦</button>
+    <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <script src="../../stats.js"></script>
+  <script src="../../handwriting.js"></script>
+  <script src="kanji-data.js"></script>
+  <script src="kanji-model.js"></script>
+  <script>
+    const ALL = window.KANJI_GRADES.flat();
+    const PROMPTS = { write: '線の言葉を漢字で書こう', read: '線の漢字の読み方は？' };
+    const MODE_NAMES = { write: '書き', read: '読み' };
+    const PROGRESS_KEY = 'kanji_progress';
+
+    const $ = id => document.getElementById(id);
+    const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
+    // where: 選んだ学年を - でつないだもの（すべてなら空）
+    const bestKey = (m, where, count) => `kanji_best_${m}_${where && `area${where}_`}${count}`;
+    const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
+
+    // hinted: この問題でヒントを使ったか、hintsUsed: このクイズで使った回数
+    let mode = 'write', areaKey = '', questions = [], index = 0, score = 0, mistakes = [];
+    let isReview = false, hintsUsed = 0, hinted = false;
+
+    function shuffle(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    const selectedCount = () => Number(selected('count'));
+
+    /* ── 出題範囲 ── */
+    const areaInputs = [...document.querySelectorAll('input[name="area"]')];
+    const [allGrades, ...gradeInputs] = areaInputs;
+    const selectedGrades = () => gradeInputs.filter(i => i.checked).map(i => Number(i.value));
+
+    // 1つも選んでいない、または全部選んだときは「すべて」にまとめる
+    function syncAreas(changed) {
+      const picked = selectedGrades().length;
+      allGrades.checked = changed === allGrades || picked === 0 || picked === gradeInputs.length;
+      if (allGrades.checked) gradeInputs.forEach(i => { i.checked = false; });
+    }
+
+    function showTop() {
+      const count = selectedCount();
+      const best = getBest(bestKey(selected('mode'), selectedGrades().join('-'), count));
+      $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
+      showScreen('top-screen');
+    }
+
+    /* ── 途中経過の保存 ── */
+    // nextIndex: 再開する問題の位置（回答済みなら次の問題。全問回答済みなら問題数と同じ）
+    function saveProgress(nextIndex) {
+      const names = list => list.map(q => q.kanji);
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        mode, areaKey, count: selected('count'), isReview, score, hintsUsed,
+        index: nextIndex,
+        hinted: nextIndex === index && hinted,
+        questions: names(questions),
+        mistakes: names(mistakes),
+      }));
+    }
+
+    const clearProgress = () => localStorage.removeItem(PROGRESS_KEY);
+
+    // 保存データがない、または壊れているときは null
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        const find = names => names.map(name => {
+          const q = ALL.find(k => k.kanji === name);
+          if (!q) throw new Error(`不明な漢字: ${name}`);
+          return q;
+        });
+        return saved && { ...saved, questions: find(saved.questions), mistakes: find(saved.mistakes) };
+      } catch {
+        clearProgress();
+        return null;
+      }
+    }
+
+    function showResume(saved) {
+      // 設定も保存時のものに戻す（「はじめから」「もう一度挑戦」で使う）
+      ['mode', 'count'].forEach(name => {
+        document.querySelector(`input[name="${name}"][value="${saved[name]}"]`).checked = true;
+      });
+      const ids = saved.areaKey.split('-');
+      gradeInputs.forEach(i => { i.checked = ids.includes(i.value); });
+      syncAreas();
+      ({ mode, areaKey } = saved);
+      const total = saved.questions.length;
+      const gradeNames = areaInputs.filter(i => i.checked).map(i => i.nextElementSibling.textContent).join('・');
+      $('resume-settings').textContent = `漢字の${MODE_NAMES[mode]}（${gradeNames}）${saved.isReview ? '／復習' : ''}`;
+      $('resume-position').textContent =
+        `${saved.index < total ? `${saved.index + 1}問目から` : '回答済み'}（${total}問中${saved.score}問正解）`;
+
+      $('resume-btn').onclick = () => {
+        ({ questions, mistakes, index, score, hintsUsed, isReview } = saved);
+        if (index >= total) {
+          showResult();
+          return;
+        }
+        showScreen('quiz-screen');
+        showQuestion(saved.hinted);
+      };
+      $('restart-btn').onclick = () => {
+        if (saved.isReview) startQuiz(shuffle(saved.questions), true);
+        else startNew();
+      };
+      showScreen('resume-screen');
+    }
+
+    /* ── 出題 ── */
+    function startNew() {
+      const grades = selectedGrades();
+      mode = selected('mode');
+      areaKey = grades.join('-');
+      const range = grades.length ? ALL.filter(q => grades.includes(q.grade)) : ALL;
+      startQuiz(shuffle(range).slice(0, selectedCount()), false);
+    }
+
+    function startQuiz(list, review) {
+      questions = list;
+      isReview = review;
+      index = score = hintsUsed = 0;
+      mistakes = [];
+      showScreen('quiz-screen');
+      showQuestion();
+    }
+
+    // wasHinted: 再開した問題で、すでにヒントを使っていたか
+    function showQuestion(wasHinted = false) {
+      const q = questions[index];
+      const target = document.createElement('mark');
+      target.textContent = mode === 'write' ? q.reading : q.word;
+      $('progress-text').textContent = `${index + 1} / ${questions.length}`;
+      $('progress-bar').style.width = `${index / questions.length * 100}%`;
+      $('score').textContent = score;
+      $('question').replaceChildren(q.before, target, q.after);
+      $('prompt').textContent = PROMPTS[mode];
+      $('half').hidden = true;
+      showQuestionRate(q);
+      $('feedback').replaceChildren();
+      $('override-btn').hidden = true;
+      $('next-btn').classList.remove('show');
+      $('next-btn').textContent = index + 1 < questions.length ? '次の問題へ' : '結果を見る';
+
+      $('choices').hidden = $('hint-btn').hidden = mode !== 'read';
+      $('writer').hidden = mode !== 'write';
+      $('hint-btn').disabled = $('write-hint-btn').disabled = false;
+      if (mode === 'write') startWriting(q);
+      else showChoices(q);
+      hinted = false;
+      if (wasHinted) applyHint();
+      saveProgress(index);
+    }
+
+    /* ── 読み ── */
+    // よくある読みまちがい（のばす音や小さい「っ」がぬける、にごる・にごらない）を作る
+    function misreadings(reading) {
+      if (reading.length < 3) return [];
+      const PLAIN = 'かきくけこさしすせそたちつてとはひふへほ', VOICED = 'がぎぐげござじずぜぞだぢづでどばびぶべぼ';
+      const first = reading[0];
+      const swapped = PLAIN.includes(first) ? VOICED[PLAIN.indexOf(first)] : VOICED.includes(first) ? PLAIN[VOICED.indexOf(first)] : first;
+      return [
+        reading.replace(/([ょゅこそとのほもよろごぞどぼ])う/, '$1'),
+        reading.replace('っ', ''),
+        'ぢづ'.includes(swapped) ? reading : swapped + reading.slice(1),
+      ].filter(r => r !== reading);
+    }
+
+    // 同じ学年の、長さの近い読みを選ぶ。1つは読みまちがいにする
+    function makeChoices(q) {
+      const ok = r => r !== q.reading && !(window.KANJI_OTHER_READINGS[q.kanji] || []).includes(r);
+      const pool = shuffle([...new Set(ALL.filter(k => k.grade === q.grade).map(k => k.reading))].filter(ok));
+      const distance = r => Math.abs(r.length - q.reading.length);
+      pool.sort((a, b) => distance(a) - distance(b));
+      const wrong = new Set([...shuffle(misreadings(q.reading).filter(ok)).slice(0, 1), ...pool]);
+      return shuffle([q.reading, ...[...wrong].slice(0, 3)]);
+    }
+
+    function showChoices(q) {
+      $('choices').replaceChildren(...makeChoices(q).map(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = choice;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach(b => {
+            b.disabled = true;
+            if (b.textContent === q.reading) b.classList.add('correct');
+          });
+          if (choice !== q.reading) btn.classList.add('wrong');
+          finishQuestion(choice === q.reading);
+        });
+        return btn;
+      }));
+    }
+
+    // 読み: 間違いの選択肢を2つ消す。書き: 漢字の上半分を見せる
+    function applyHint() {
+      const q = questions[index];
+      hinted = true;
+      $('hint-btn').disabled = $('write-hint-btn').disabled = true;
+      if (mode === 'write') {
+        $('prompt').textContent = '💡 漢字の上半分';
+        $('half').textContent = q.word;
+        $('half').hidden = false;
+        return;
+      }
+      const wrong = [...document.querySelectorAll('.choice')].filter(b => b.textContent !== q.reading);
+      shuffle(wrong).slice(0, 2).forEach(b => {
+        b.disabled = true;
+        b.classList.add('removed');
+      });
+    }
+
+    function useHint() {
+      hintsUsed++;
+      applyHint();
+      saveProgress(index);
+    }
+
+    // 正解率の記録に使うキー
+    const statsKey = q => `japanese/kanji/${q.grade}年生/${mode}/${q.kanji}`;
+    const showQuestionRate = q => { $('question-rate').textContent = `この問題の${studyStats.text(statsKey(q))}`; };
+
+    function finishQuestion(isCorrect, note = '') {
+      const q = questions[index];
+      if (isCorrect) score++;
+      else mistakes.push(q);
+      studyStats.record(statsKey(q), isCorrect);
+      showQuestionRate(q);
+      $('score').textContent = score;
+      showFeedback(isCorrect, note);
+      $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('hint-btn').hidden = true;
+      saveProgress(index + 1);
+      $('next-btn').classList.add('show');
+      $('next-btn').focus();
+    }
+
+    function showFeedback(isCorrect, note) {
+      const q = questions[index];
+      const verdict = document.createElement('strong');
+      verdict.textContent = isCorrect ? '⭕ 正解！' : '❌ 不正解…';
+      const lines = [[`${q.word}（${q.reading}）`, 'word'], [`${q.grade}年生の漢字「${q.kanji}」`]];
+      if (note) lines.push([note]);
+      $('feedback').replaceChildren(verdict, ...lines.map(([text, className = '']) => {
+        const div = document.createElement('div');
+        div.className = className;
+        div.textContent = text;
+        return div;
+      }));
+    }
+
+    /* ── 書き（手書き入力） ── */
+    const { drawInk, createRecognizer } = window.Handwriting;
+    const { recognize, matches } = createRecognizer(window.KANJI_MODEL, {
+      gap: 2.5,
+      similarGap: 0.5,
+      // tools/train_kanji_model.c の評価で、取りちがえが多かった組
+      similar: '右者 王玉 王主 王豆 音青 音者 音昔 火必 花港 花在 貝員 貝具 貝負 学牛 学半 学挙 学単 学堂 学宇 九丸 休体 休株 玉五 金全 空室 月目 犬大 校枝 四必 糸条 糸泉 字宇 耳年 耳白 七亡 車革 手千 手予 手干 十中 十由 女文 小水 上由 人入 水木 水湖 水氷 水例 水術 水机 生主 青素 青看 石名 石万 赤旅 千午 千干 川州 先光 草算 草章 草阜 草革 足定 足庭 足尺 村対 村付 大太 中申 天矢 天密 土士 日目 入八 年午 年井 年弁 白百 白目 白自 百目 百自 文交 文支 木才 目自 林材 林株 六汽 引動 羽河 雲害 雲密 遠速 遠遺 夏良 家象 画面 会合 海指 海梅 絵給 角魚 角南 角周 楽業 楽禁 活話 活宿 活福 活居 間聞 間問 顔神 顔願 顔積 顔預 帰情 弓号 牛午 牛半 牛由 魚点 魚集 魚漁 魚条 魚泉 京東 京菜 京宗 教数 教散 教象 形刊 計神 計許 計討 元死 原康 原密 後枝 後復 語話 工革 光北 考者 考老 合谷 谷各 国固 黒案 黒果 黒泉 今参 細畑 細納 止由 矢失 矢夫 姉肺 思恩 思忠 時特 室宝 社神 社程 首昔 首背 秋秘 週過 春着 春毒 書害 場湯 親競 親規 数散 数敬 星里 星皇 星宝 晴暗 晴勝 晴情 線編 線綿 走追 走定 体修 地池 鳥島 朝期 通適 店病 店席 店痛 東束 答各 同向 道適 道遺 買貿 半由 半羊 番香 番姿 風届 聞開 聞閣 米来 米氷 米未 方万 北兆 鳴唱 夜衣 野身 来決 来未 来衆 来密 里望 里宝 話諸 悪要 安守 安好 暗情 委季 委妻 意急 意素 意忘 員負 運連 泳湖 泳商 泳両 泳永 泳鋼 泳潮 泳閉 駅眼 横様 横積 横検 横構 横枝 屋庫 屋居 屋届 温福 温塩 化札 化比 開閉 漢薬 漢模 起題 期湖 期潮 客容 宮官 宮富 宮営 業案 局湯 局届 具真 係保 係存 血皿 決次 決染 決訳 県果 県宗 湖潮 向句 港満 祭奈 仕付 死密 使便 始必 指清 指積 持特 実美 者昔 者着 受愛 拾給 拾浴 拾捨 集葉 集案 住往 住任 重童 宿箱 宿福 宿痛 所折 所航 暑害 暑署 章阜 乗無 乗素 乗系 植値 神沖 深沿 深源 深探 深派 進連 全宝 送速 送迷 速返 速連 族様 族旅 族旗 短泣 短証 短紅 談設 着清 着看 柱種 柱往 追退 庭圧 庭歴 庭座 都郡 度愛 投技 投段 湯陽 湯潟 動効 動勤 動郵 童量 波放 波破 倍借 反届 坂液 板液 板仮 秒砂 品器 部郡 平干 返退 放旅 放救 放故 放敬 放枚 命参 油独 有布 葉案 葉票 葉禁 葉素 葉尊 陽腸 様構 様務 落墓 落暮 緑録 礼和 礼札 列刻 愛変 案禁 以似 印価 印届 印卵 英菜 栄巣 媛暖 媛密 果巣 果衆 果泉 貨貸 貨賃 課誤 課誌 賀資 街衛 覚党 完宅 関閣 関閉 岐必 希清 旗模 議講 求永 給総 漁独 共井 競滋 熊態 軍阜 軍革 径経 欠久 欠尺 建達 建連 健優 固団 香否 候優 康席 康属 康承 菜蒸 埼崎 埼境 刷別 察密 参婦 参余 参庁 産連 散故 散敬 残浅 残密 氏民 滋効 滋磁 失夫 借備 祝税 城減 城域 縄綿 井沖 井弁 清講 清精 清済 積精 積績 節筋 巣単 束末 側例 続統 卒率 孫採 孫探 達連 置豊 沖必 的約 徒便 徒従 梨型 梨製 梨激 熱熟 阪版 飯液 標採 標探 便任 便優 牧枚 末未 無密 約飼 養義 利刊 利制 利刻 陸降 輪輸 輪論 例制 圧座 因困 永示 演損 河詞 過適 快映 眼限 基墓 喜善 技救 技故 技枝 技枚 救報 救敬 救枚 居届 許評 許染 禁染 潔激 険除 現混 故敬 厚序 航肺 講諸 混視 妻素 妻毒 採操 採探 際探 在存 雑難 賛資 志忠 志忘 識誠 謝激 修停 述迷 序属 序層 象衆 制刻 税視 責素 責貴 絶純 造遺 像保 属届 貸賃 銅鋼 復複 複腹 編縮 歴密 宇宙 系泉 敬敵 穴尺 権推 源派 源密 厳敵 誤染 皇宝 降障 私秘 捨探 若著 諸訪 専尊 善著 頂預 拝棒 暮幕',
+    });
+    // strokes[文字の位置] = [線, …]、線 = [[x, y], …]（座標は 0〜1）
+    let strokes = [], slot = 0, drawing = null;
+    const pad = $('pad');
+
+    function startWriting(q) {
+      strokes = Array.from(q.word, () => []);
+      slot = 0;
+      drawing = null;
+      $('slots').replaceChildren(...strokes.map((_, i) => {
+        const btn = document.createElement('button');
+        const canvas = document.createElement('canvas');
+        canvas.width = canvas.height = 120;
+        btn.className = 'slot';
+        btn.setAttribute('aria-label', `${i + 1}文字目`);
+        btn.append(canvas);
+        btn.addEventListener('click', () => { slot = i; refreshWriter(); });
+        return btn;
+      }));
+      $('pad-area').hidden = false;
+      refreshWriter();
+    }
+
+    function refreshWriter() {
+      drawInk(pad, strokes[slot], 0.03);
+      document.querySelectorAll('.slot').forEach((btn, i) => {
+        btn.classList.toggle('current', i === slot);
+        drawInk(btn.firstChild, strokes[i], 0.05);
+      });
+      const empty = strokes[slot].length === 0;
+      const rest = strokes.some((ink, i) => i !== slot && ink.length === 0);
+      $('undo-btn').disabled = $('clear-btn').disabled = $('write-btn').disabled = empty;
+      $('write-btn').textContent = rest ? '次の文字へ' : '判定する';
+    }
+
+    function padPoint(e) {
+      const box = pad.getBoundingClientRect();
+      return [
+        (e.clientX - box.left - pad.clientLeft) / pad.clientWidth,
+        (e.clientY - box.top - pad.clientTop) / pad.clientHeight,
+      ];
+    }
+
+    pad.addEventListener('pointerdown', e => {
+      if (drawing || e.button !== 0) return;
+      e.preventDefault();
+      pad.setPointerCapture(e.pointerId);
+      drawing = { id: e.pointerId, line: [padPoint(e)] };
+      strokes[slot].push(drawing.line);
+      refreshWriter();
+    });
+    pad.addEventListener('pointermove', e => {
+      if (!drawing || e.pointerId !== drawing.id) return;
+      drawing.line.push(padPoint(e));
+      drawInk(pad, strokes[slot], 0.03);
+    });
+    ['pointerup', 'pointercancel'].forEach(type => pad.addEventListener(type, e => {
+      if (!drawing || e.pointerId !== drawing.id) return;
+      drawing = null;
+      refreshWriter();
+    }));
+    // touch-action だけではスクロールを止められないブラウザのために、書いている間のスクロールも止める
+    ['touchstart', 'touchmove'].forEach(type => pad.addEventListener(type, e => e.preventDefault(), { passive: false }));
+
+    function submitWriting() {
+      const empty = strokes.findIndex(ink => ink.length === 0);
+      if (empty >= 0) {
+        slot = empty;
+        refreshWriter();
+        return;
+      }
+      const answer = [...questions[index].word];
+      const results = strokes.map(recognize);
+      const marks = answer.map((ch, i) => matches(results[i], ch));
+      const isCorrect = marks.every(Boolean);
+      closeWriter(marks);
+      finishQuestion(isCorrect, isCorrect ? '' : `読み取り結果：${answer.map((ch, i) => marks[i] ? ch : results[i].best).join('')}`);
+      $('override-btn').hidden = isCorrect;
+    }
+
+    function giveUp() {
+      closeWriter([]);
+      finishQuestion(false);
+    }
+
+    function closeWriter(marks) {
+      $('pad-area').hidden = true;
+      document.querySelectorAll('.slot').forEach((btn, i) => {
+        btn.disabled = true;
+        btn.classList.remove('current');
+        if (i in marks) btn.classList.add(marks[i] ? 'correct' : 'wrong');
+      });
+    }
+
+    // 読み取りを誤ったときに、自己申告で正解に直す
+    function overrideResult() {
+      const q = mistakes.pop();
+      studyStats.correctLast(statsKey(q));
+      showQuestionRate(q);
+      score++;
+      $('score').textContent = score;
+      $('override-btn').hidden = true;
+      saveProgress(index + 1);
+      showFeedback(true, '');
+      $('next-btn').focus();
+    }
+
+    function showResult() {
+      clearProgress();
+      const total = questions.length;
+      let isNewBest = false;
+
+      // 復習は問題が限られるため、ヒントを使ったときは条件が違うため、ベストスコアの対象にしない
+      if (!isReview && hintsUsed === 0) {
+        const key = bestKey(mode, areaKey, total);
+        isNewBest = score > getBest(key);
+        if (isNewBest) localStorage.setItem(key, score);
+      }
+
+      $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
+      $('result-score').textContent = `${score} / ${total}`;
+      $('result-note').textContent =
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}${hintsUsed ? `・ヒント${hintsUsed}回` : ''}`;
+      $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
+      $('mistake-list').replaceChildren(...mistakes.map(q => {
+        const li = document.createElement('li');
+        const small = document.createElement('small');
+        small.className = 'muted';
+        small.textContent = q.before + q.word + q.after;
+        li.append(`${q.word} ― ${q.reading}`, small);
+        return li;
+      }));
+      showScreen('result-screen');
+    }
+
+    // 自分でクイズをやめたときは、途中経過を残さない
+    function quitToTop() {
+      clearProgress();
+      showTop();
+    }
+
+    $('start-btn').addEventListener('click', startNew);
+    $('retry-btn').addEventListener('click', startNew);
+    $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
+    $('next-btn').addEventListener('click', () => {
+      index++;
+      if (index < questions.length) showQuestion();
+      else showResult();
+    });
+    $('undo-btn').addEventListener('click', () => { strokes[slot].pop(); refreshWriter(); });
+    $('clear-btn').addEventListener('click', () => { strokes[slot] = []; refreshWriter(); });
+    $('hint-btn').addEventListener('click', useHint);
+    $('write-hint-btn').addEventListener('click', useHint);
+    $('giveup-btn').addEventListener('click', giveUp);
+    $('write-btn').addEventListener('click', submitWriting);
+    $('override-btn').addEventListener('click', overrideResult);
+    $('quit-btn').addEventListener('click', quitToTop);
+    $('discard-btn').addEventListener('click', quitToTop);
+    $('home-btn').addEventListener('click', showTop);
+    areaInputs.forEach(i => i.addEventListener('change', () => syncAreas(i)));
+    document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
+
+    // 読みでは、数字キー 1〜4 でも回答できる
+    document.addEventListener('keydown', e => {
+      if (mode !== 'read' || !$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
+    });
+
+    syncAreas();  // ブラウザが前回の選択を復元した場合に備える
+    const savedProgress = loadProgress();
+    if (savedProgress) showResume(savedProgress);
+    else showTop();
+  </script>
+</body>
+</html>

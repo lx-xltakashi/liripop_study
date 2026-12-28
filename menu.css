@@ -32,6 +32,13 @@ h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900
 .subjects .card { flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; }
 .card small { display: block; font-size: 0.8rem; font-weight: 600; color: #4a6580; }
 
-/* 準備中の項目（リンクにしない） */
-.card.disabled { background: #e6e9ec; border-color: #cdd3d9; color: #646e78; cursor: not-allowed; }
-.card.disabled small { color: inherit; }
+/* 正解率 */
+.subject-rate { margin: -14px 0 18px; text-align: center; font-weight: 700; color: #1763b6; }
+.card .rate, .subjects .card small[data-stats] { color: #1763b6; }
+.card .rate { margin-top: 4px; }
+.subjects a.card { padding: 18px 6px; text-align: center; }
+.menu:not(.subjects) .card { height: auto; }
+.rates { margin: 8px 6px 0; font-size: 0.85rem; }
+.rates div { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid #bcd6ee; }
+.rates dt { font-weight: 700; }
+.rates dd { color: #4a6580; }
