@@ -1,0 +1,527 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>単位 | liripop study</title>
+  <style>
+    :root {
+      --text: #17324d;
+      --muted: #4a6580;
+      --card: #ffffff;
+      --line: #bcd6ee;
+      --accent: #1763b6;
+      --accent-soft: #d8eafc;
+      --correct: #2e7d4f;
+      --correct-soft: #dcf3df;
+      --wrong: #cf2f2f;
+      --wrong-soft: #ffdcd6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #f5fbff 0%, #e3f2ff 50%, #cbe5fd 100%) fixed;
+      min-height: 100dvh;
+      color: var(--text);
+    }
+
+    button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, .options input:focus-visible + span { outline: 3px solid #f5a623; outline-offset: 3px; }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 10px 20px 12px;
+    }
+    .screen.show { display: flex; }
+
+    .muted { color: var(--muted); }
+
+    .primary-btn, .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .primary-btn { border: none; color: #fff; background: linear-gradient(135deg, #2f8fe6, #1b6ec9); box-shadow: 0 6px 18px rgba(23,99,182,0.25); }
+    .secondary-btn { background: var(--card); border: 1px solid var(--line); }
+
+    /* ── トップ ── */
+    #top-screen { gap: clamp(8px, 2dvh, 14px); }
+    #top-screen header { position: relative; text-align: center; }
+    .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
+    .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    fieldset { border: none; }
+    legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+    .options { display: flex; gap: 10px; }
+    .options label { flex: 1; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; }
+    .options span {
+      display: block;
+      padding: 16px 8px;
+      text-align: center;
+      font-weight: 700;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+    }
+    .options input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
+    #best:empty { display: none; }
+    #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+
+    /* ── 続きから ── */
+    #resume-screen { justify-content: center; gap: 12px; }
+    #resume-card { padding: 20px 16px; margin-bottom: 8px; text-align: center; line-height: 1.7; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+    #resume-card h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    #resume-position { color: var(--accent); font-weight: 700; }
+
+    /* ── クイズ ── */
+    #quiz-screen { gap: 10px; }
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    #quit-btn { background: none; border: none; padding: 6px 8px 6px 0; font-size: 0.95rem; }
+    #score { color: var(--accent); }
+    #progress-track { height: 8px; border-radius: 999px; background: #cfe3f5; overflow: hidden; }
+    #progress-bar { height: 100%; width: 0; background: #2f8fe6; transition: width 0.3s; }
+
+    #question-card {
+      padding: 28px 14px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+    }
+    #question { font-size: 1.5rem; font-weight: 900; line-height: 1.5; }
+    #hint-btn { padding: 9px; font-size: 1rem; }
+
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice {
+      min-height: 58px;
+      padding: 8px;
+      font-size: 1.15rem;
+      font-weight: 800;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+    }
+    .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.correct { opacity: 1; background: var(--correct-soft); border-color: var(--correct); }
+    .choice.wrong { opacity: 1; background: var(--wrong-soft); border-color: var(--wrong); }
+
+    /* 文字を16pxより小さくすると、iPhoneで入力時に画面が拡大される */
+    #answer-row { display: flex; align-items: center; gap: 10px; font-size: 1.3rem; font-weight: 800; }
+    #answer {
+      flex: 1;
+      min-width: 0;
+      padding: 12px;
+      font: inherit;
+      color: inherit;
+      text-align: right;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+    }
+    #answer:focus { outline: none; border-color: var(--accent); }
+    #answer.correct { background: var(--correct-soft); border-color: var(--correct); }
+    #answer.wrong { background: var(--wrong-soft); border-color: var(--wrong); }
+    #answer-form .primary-btn { margin-top: 10px; }
+    #input-error { margin-top: 6px; text-align: center; font-size: 0.92rem; font-weight: 700; color: var(--wrong); }
+    #input-error:empty { display: none; }
+
+    #hint { padding: 10px; text-align: center; line-height: 1.5; background: var(--accent-soft); border-radius: 16px; }
+
+    #feedback { text-align: center; font-size: 0.92rem; line-height: 1.5; }
+    #feedback:empty { display: none; }
+    #feedback strong { font-size: 1.2rem; }
+
+    /* ── 結果 ── */
+    /* 間違えた問題が多いときは、一覧の中だけをスクロールさせる */
+    #result-screen { height: 100dvh; min-height: 0; gap: 10px; }
+    #result-summary { text-align: center; }
+    #result-summary h1 { font-size: 1.35rem; }
+    #result-score { font-size: 2.4rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    #mistakes { display: flex; flex-direction: column; min-height: 0; }
+    #mistakes h2 { font-size: 0.95rem; margin-bottom: 6px; }
+    #mistakes ul { overflow-y: auto; list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
+    #mistakes li { padding: 8px 0; line-height: 1.5; }
+    #mistakes li + li { border-top: 1px solid var(--line); }
+    #mistakes small { display: block; }
+
+    #result-screen button { flex-shrink: 0; }
+
+    #next-btn:not(.show) { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <main id="top-screen" class="screen show">
+    <header>
+      <a class="back" href="../">← 算数</a>
+      <h1>単位</h1>
+    </header>
+
+    <fieldset>
+      <legend>答え方</legend>
+      <div class="options">
+        <label><input type="radio" name="mode" value="choice" checked><span>選択式<br>（4つからえらぶ）</span></label>
+        <label><input type="radio" name="mode" value="input"><span>記入式<br>（数字を書く）</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>問題数</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+        <label><input type="radio" name="count" value="all"><span id="count-all"></span></label>
+      </div>
+    </fieldset>
+
+    <div>
+      <p id="best"></p>
+      <button id="start-btn" class="primary-btn">スタート</button>
+    </div>
+  </main>
+
+  <main id="resume-screen" class="screen">
+    <a class="back" href="../">← 算数</a>
+    <div id="resume-card">
+      <h1>途中のクイズがあります</h1>
+      <p id="resume-settings" class="muted"></p>
+      <p id="resume-position"></p>
+    </div>
+    <button id="resume-btn" class="primary-btn">続きから</button>
+    <button id="restart-btn" class="secondary-btn">はじめから</button>
+    <button id="discard-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <main id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button id="quit-btn">← やめる</button>
+      <span id="progress-text"></span>
+      <span>正解 <span id="score">0</span></span>
+    </div>
+    <div id="progress-track"><div id="progress-bar"></div></div>
+
+    <div id="question-card">
+      <h2 id="question"></h2>
+    </div>
+
+    <div id="choices"></div>
+    <form id="answer-form" novalidate>
+      <div id="answer-row">
+        <input id="answer" type="text" inputmode="decimal" autocomplete="off" aria-label="答え" aria-describedby="input-error">
+        <span id="answer-unit"></span>
+      </div>
+      <p id="input-error" role="alert"></p>
+      <button id="answer-btn" class="primary-btn">答える</button>
+    </form>
+    <button id="hint-btn" class="secondary-btn">💡 ヒント</button>
+    <p id="hint" role="status" hidden></p>
+    <div id="feedback" role="status"></div>
+    <button id="next-btn" class="primary-btn">次の問題へ</button>
+  </main>
+
+  <main id="result-screen" class="screen">
+    <div id="result-summary">
+      <h1 id="result-title"></h1>
+      <div id="result-score"></div>
+      <p id="result-note" class="muted"></p>
+    </div>
+    <section id="mistakes">
+      <h2>間違えた問題</h2>
+      <ul id="mistake-list"></ul>
+    </section>
+    <button id="review-btn" class="primary-btn">間違えた問題だけもう一度</button>
+    <button id="retry-btn" class="primary-btn">もう一度挑戦</button>
+    <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <script src="unit-data.js"></script>
+  <script>
+    const ALL = window.UNIT_QUESTIONS;
+    const MODE_NAMES = { choice: '選択式', input: '記入式' };
+    const PROGRESS_KEY = 'unit_progress';
+
+    const $ = id => document.getElementById(id);
+    const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
+    const bestKey = (m, count) => `unit_best_${m}_${count}`;
+    const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
+
+    // hinted: この問題でヒントを使ったか、hintsUsed: このクイズで使った回数
+    let mode = 'choice', questions = [], index = 0, score = 0, mistakes = [];
+    let isReview = false, hintsUsed = 0, hinted = false;
+
+    function shuffle(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    // 5けた以上の数は、読みやすいように3けたごとに区切る
+    const formatNumber = n => n.toLocaleString('ja-JP', { maximumFractionDigits: 10, useGrouping: n >= 10000 });
+    const formatText = text => text.replace(/\d{5,}/g, digits => formatNumber(Number(digits)));
+    const solved = q => formatText(q.q).replace('□', formatNumber(q.a));
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    const selectedCount = () => selected('count') === 'all' ? ALL.length : 10;
+
+    function showTop() {
+      const count = selectedCount();
+      const best = getBest(bestKey(selected('mode'), count));
+      $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
+      showScreen('top-screen');
+    }
+
+    /* ── 途中経過の保存 ── */
+    // nextIndex: 再開する問題の位置（回答済みなら次の問題。全問回答済みなら問題数と同じ）
+    function saveProgress(nextIndex) {
+      const texts = list => list.map(q => q.q);
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        mode, count: selected('count'), isReview, score, hintsUsed,
+        index: nextIndex,
+        hinted: nextIndex === index && hinted,
+        questions: texts(questions),
+        mistakes: texts(mistakes),
+      }));
+    }
+
+    const clearProgress = () => localStorage.removeItem(PROGRESS_KEY);
+
+    // 保存データがない、または壊れているときは null
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        const find = texts => texts.map(text => {
+          const q = ALL.find(c => c.q === text);
+          if (!q) throw new Error(`不明な問題: ${text}`);
+          return q;
+        });
+        return saved && { ...saved, questions: find(saved.questions), mistakes: find(saved.mistakes) };
+      } catch {
+        clearProgress();
+        return null;
+      }
+    }
+
+    function showResume(saved) {
+      // 設定も保存時のものに戻す（「はじめから」「もう一度挑戦」で使う）
+      ['mode', 'count'].forEach(name => {
+        document.querySelector(`input[name="${name}"][value="${saved[name]}"]`).checked = true;
+      });
+      mode = saved.mode;
+      const total = saved.questions.length;
+      $('resume-settings').textContent = `単位・${MODE_NAMES[mode]}${saved.isReview ? '／復習' : ''}`;
+      $('resume-position').textContent =
+        `${saved.index < total ? `${saved.index + 1}問目から` : '回答済み'}（全${total}問・正解${saved.score}）`;
+
+      $('resume-btn').onclick = () => {
+        ({ questions, mistakes, index, score, hintsUsed, isReview } = saved);
+        if (index >= total) {
+          showResult();
+          return;
+        }
+        showScreen('quiz-screen');
+        showQuestion(saved.hinted);
+      };
+      $('restart-btn').onclick = () => {
+        if (saved.isReview) startQuiz(shuffle(saved.questions), true);
+        else startNew();
+      };
+      showScreen('resume-screen');
+    }
+
+    /* ── 出題 ── */
+    function startNew() {
+      mode = selected('mode');
+      startQuiz(shuffle(ALL).slice(0, selectedCount()), false);
+    }
+
+    function startQuiz(list, review) {
+      questions = list;
+      isReview = review;
+      index = score = hintsUsed = 0;
+      mistakes = [];
+      showScreen('quiz-screen');
+      showQuestion();
+    }
+
+    function showQuestion(wasHinted = false) {
+      const q = questions[index];
+      $('progress-text').textContent = `${index + 1} / ${questions.length}`;
+      $('progress-bar').style.width = `${index / questions.length * 100}%`;
+      $('score').textContent = score;
+      $('question').textContent = formatText(q.q);
+      $('feedback').replaceChildren();
+      $('hint-btn').hidden = false;
+      $('next-btn').classList.remove('show');
+      $('next-btn').textContent = index + 1 < questions.length ? '次の問題へ' : '結果を見る';
+      $('hint').hidden = true;
+      $('choices').hidden = mode !== 'choice';
+      $('answer-form').hidden = mode !== 'input';
+      if (mode === 'choice') showChoices(q);
+      else showInput(q);
+      hinted = false;
+      if (wasHinted) applyHint();
+      saveProgress(index);
+    }
+
+    // 桁をまちがえた答えを3つ作る
+    const shiftedAnswers = a =>
+      shuffle([0.001, 0.01, 0.1, 10, 100, 1000]).slice(0, 3).map(f => Number((a * f).toPrecision(12)));
+
+    function showChoices(q) {
+      const choices = shuffle([q.a, ...(q.wrong || shiftedAnswers(q.a))]);
+      $('choices').replaceChildren(...choices.map(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = `${formatNumber(choice)} ${q.unit}`;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach((b, i) => {
+            b.disabled = true;
+            if (choices[i] === q.a) b.classList.add('correct');
+          });
+          if (choice !== q.a) btn.classList.add('wrong');
+          finishQuestion(choice === q.a);
+        });
+        return btn;
+      }));
+    }
+
+    function showInput(q) {
+      $('answer').value = '';
+      $('answer').disabled = false;
+      $('answer').className = '';
+      $('answer-unit').textContent = q.unit;
+      $('input-error').textContent = '';
+      $('answer-btn').hidden = false;
+      $('answer').focus();
+    }
+
+    // 全角の数字、3けた区切りのコンマ、うしろに書いた単位も受けつける。数として読めなければ null
+    function parseAnswer(text, unit) {
+      let s = text.normalize('NFKC').replace(/[\s,]/g, '').replace('。', '.');
+      const u = unit.normalize('NFKC');
+      if (s.endsWith(u)) s = s.slice(0, -u.length);
+      return /^(\d+\.?\d*|\.\d+)$/.test(s) ? Number(s) : null;
+    }
+
+    function submitAnswer(e) {
+      e.preventDefault();
+      if ($('answer').disabled) return;
+      const q = questions[index];
+      const value = parseAnswer($('answer').value, q.unit);
+      if (value === null) {
+        $('input-error').textContent = '数字で書いてね（分数は小数になおす）';
+        $('answer').focus();
+        return;
+      }
+      $('input-error').textContent = '';
+      $('answer').disabled = true;
+      $('answer').classList.add(value === q.a ? 'correct' : 'wrong');
+      $('answer-btn').hidden = true;
+      finishQuestion(value === q.a);
+    }
+
+    function applyHint() {
+      hinted = true;
+      $('hint').textContent = `💡 ${formatText(questions[index].hint)}`;
+      $('hint').hidden = false;
+      $('hint-btn').hidden = true;
+    }
+
+    function finishQuestion(isCorrect) {
+      const q = questions[index];
+      if (isCorrect) score++;
+      else mistakes.push(q);
+      $('score').textContent = score;
+      $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('hint-btn').hidden = true;
+
+      const verdict = document.createElement('strong');
+      verdict.textContent = isCorrect ? '⭕ 正解！' : '❌ 不正解…';
+      const lines = [solved(q), `解説：${formatText(q.note)}`];
+      $('feedback').replaceChildren(verdict, ...lines.map(text => {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div;
+      }));
+      saveProgress(index + 1);
+      $('next-btn').classList.add('show');
+      $('next-btn').focus();
+    }
+
+    function showResult() {
+      clearProgress();
+      const total = questions.length;
+      let isNewBest = false;
+
+      // 復習は問題が限られるため、ヒントを使ったときは条件が違うため、ベストスコアの対象にしない
+      if (!isReview && hintsUsed === 0) {
+        const key = bestKey(mode, total);
+        isNewBest = score > getBest(key);
+        if (isNewBest) localStorage.setItem(key, score);
+      }
+
+      $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
+      $('result-score').textContent = `${score} / ${total}`;
+      $('result-note').textContent =
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}${hintsUsed ? `・ヒント${hintsUsed}回` : ''}`;
+      $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
+      $('mistake-list').replaceChildren(...mistakes.map(q => {
+        const li = document.createElement('li');
+        li.textContent = solved(q);
+        return li;
+      }));
+      showScreen('result-screen');
+    }
+
+    // 自分でクイズをやめたときは、途中経過を残さない
+    function quitToTop() {
+      clearProgress();
+      showTop();
+    }
+
+    $('start-btn').addEventListener('click', startNew);
+    $('retry-btn').addEventListener('click', startNew);
+    $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
+    $('next-btn').addEventListener('click', () => {
+      index++;
+      if (index < questions.length) showQuestion();
+      else showResult();
+    });
+    $('hint-btn').addEventListener('click', () => { hintsUsed++; applyHint(); saveProgress(index); });
+    $('answer-form').addEventListener('submit', submitAnswer);
+    $('quit-btn').addEventListener('click', quitToTop);
+    $('discard-btn').addEventListener('click', quitToTop);
+    $('home-btn').addEventListener('click', showTop);
+    document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
+
+    // 選択式では、数字キー 1〜4 でも回答できる
+    document.addEventListener('keydown', e => {
+      if (mode !== 'choice' || !$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
+    });
+
+    $('count-all').textContent = `全${ALL.length}問`;
+    const savedProgress = loadProgress();
+    if (savedProgress) showResume(savedProgress);
+    else showTop();
+  </script>
+</body>
+</html>
