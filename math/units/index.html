@@ -55,11 +55,11 @@
 
     /* ── トップ ── */
     #top-screen { gap: clamp(8px, 2dvh, 14px); }
-    #top-screen header { position: relative; text-align: center; }
+    #top-screen header, #stats-screen header { position: relative; text-align: center; }
     .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
     .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
-    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
-    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .back, #stats-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1, #stats-screen h1 { font-size: 1.35rem; font-weight: 900; }
     fieldset { border: none; }
     legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
     .options { display: flex; gap: 10px; }
@@ -80,6 +80,16 @@
     .area-note { margin-top: 6px; font-size: 0.8rem; }
     #best:empty { display: none; }
     #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+    #stats-btn { margin-top: 8px; padding: 9px; font-size: 1rem; }
+
+    /* ── 成績 ── */
+    #stats-screen { gap: 14px; }
+    #stats-screen .back { background: none; border: none; }
+    .rates { padding: 4px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+    .rates div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; }
+    .rates div + div { border-top: 1px solid var(--line); }
+    .rates dt { font-weight: 700; }
+    .rates dd { color: var(--muted); }
 
     /* ── 続きから ── */
     #resume-screen { justify-content: center; gap: 12px; }
@@ -254,7 +264,27 @@
     <div>
       <p id="best"></p>
       <button id="start-btn" class="primary-btn">スタート</button>
+      <button id="stats-btn" class="secondary-btn">成績を表示</button>
     </div>
+  </main>
+
+  <main id="stats-screen" class="screen">
+    <header>
+      <button id="stats-back-btn" class="back">← 戻る</button>
+      <h1>単位の成績</h1>
+    </header>
+    <dl class="rates">
+      <div><dt>全体</dt><dd data-stats="math/units"></dd></div>
+      <div><dt>長さ</dt><dd data-stats="math/units/長さ"></dd></div>
+      <div><dt>重さ</dt><dd data-stats="math/units/重さ"></dd></div>
+      <div><dt>面積</dt><dd data-stats="math/units/面積"></dd></div>
+      <div><dt>体積</dt><dd data-stats="math/units/体積"></dd></div>
+      <div><dt>時間</dt><dd data-stats="math/units/時間"></dd></div>
+      <div><dt>速さ</dt><dd data-stats="math/units/速さ"></dd></div>
+      <div><dt>縮尺</dt><dd data-stats="math/units/縮尺"></dd></div>
+      <div><dt>割合</dt><dd data-stats="math/units/割合"></dd></div>
+      <div><dt>密度</dt><dd data-stats="math/units/密度"></dd></div>
+    </dl>
   </main>
 
   <main id="resume-screen" class="screen">
@@ -329,7 +359,7 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
-  <script src="../../stats.js"></script>
+  <script src="../../stats.js?v=2"></script>
   <script src="unit-data.js?v=2"></script>
   <script>
     const MODE_NAMES = { choice: '選択式', input: '記入式' };
@@ -706,6 +736,8 @@
     }
 
     $('start-btn').addEventListener('click', startNew);
+    $('stats-btn').addEventListener('click', () => { studyStats.refresh(); showScreen('stats-screen'); });
+    $('stats-back-btn').addEventListener('click', showTop);
     $('retry-btn').addEventListener('click', startNew);
     $('review-btn').addEventListener('click', () => startReview(mistakes));
     $('next-btn').addEventListener('click', () => {

@@ -55,11 +55,11 @@
 
     /* ── トップ ── */
     #top-screen { gap: clamp(8px, 2dvh, 14px); }
-    #top-screen header { position: relative; text-align: center; }
+    #top-screen header, #stats-screen header { position: relative; text-align: center; }
     .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
     .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
-    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
-    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .back, #stats-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1, #stats-screen h1 { font-size: 1.35rem; font-weight: 900; }
     fieldset { border: none; }
     legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
     .options { display: flex; gap: 10px; }
@@ -77,6 +77,16 @@
     .options input:checked + span { border-color: var(--accent); background: var(--accent-soft); }
     #best:empty { display: none; }
     #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+    #stats-btn { margin-top: 8px; padding: 9px; font-size: 1rem; }
+
+    /* ── 成績 ── */
+    #stats-screen { gap: 14px; }
+    #stats-screen .back { background: none; border: none; }
+    .rates { padding: 4px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+    .rates div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; }
+    .rates div + div { border-top: 1px solid var(--line); }
+    .rates dt { font-weight: 700; }
+    .rates dd { color: var(--muted); }
 
     /* ── 続きから ── */
     #resume-screen { justify-content: center; gap: 12px; }
@@ -173,7 +183,22 @@
     <div>
       <p id="best"></p>
       <button id="start-btn" class="primary-btn">スタート</button>
+      <button id="stats-btn" class="secondary-btn">成績を表示</button>
     </div>
+  </main>
+
+  <main id="stats-screen" class="screen">
+    <header>
+      <button id="stats-back-btn" class="back">← 戻る</button>
+      <h1>星座の成績</h1>
+    </header>
+    <dl class="rates">
+      <div><dt>全体</dt><dd data-stats="science/constellations"></dd></div>
+      <div><dt>春</dt><dd data-stats="science/constellations/春"></dd></div>
+      <div><dt>夏</dt><dd data-stats="science/constellations/夏"></dd></div>
+      <div><dt>秋</dt><dd data-stats="science/constellations/秋"></dd></div>
+      <div><dt>冬</dt><dd data-stats="science/constellations/冬"></dd></div>
+    </dl>
   </main>
 
   <main id="resume-screen" class="screen">
@@ -224,7 +249,7 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
-  <script src="../../stats.js"></script>
+  <script src="../../stats.js?v=2"></script>
   <script src="constellation-data.js"></script>
   <script>
     const ALL = window.CONSTELLATIONS;
@@ -490,6 +515,8 @@
     }
 
     $('start-btn').addEventListener('click', startNew);
+    $('stats-btn').addEventListener('click', () => { studyStats.refresh(); showScreen('stats-screen'); });
+    $('stats-back-btn').addEventListener('click', showTop);
     $('retry-btn').addEventListener('click', startNew);
     $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
     $('next-btn').addEventListener('click', () => {

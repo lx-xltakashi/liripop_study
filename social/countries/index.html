@@ -56,11 +56,11 @@
 
     /* ── トップ ── */
     #top-screen { gap: clamp(8px, 2dvh, 14px); }
-    #top-screen header { position: relative; text-align: center; }
+    #top-screen header, #stats-screen header { position: relative; text-align: center; }
     .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
     .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
-    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
-    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .back, #stats-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1, #stats-screen h1 { font-size: 1.35rem; font-weight: 900; }
     #top-screen .options span { padding: clamp(6px, 100dvh / 18 - 25px, 11px) 6px; }
     #top-screen .options.grid { gap: 8px; }
     #top-screen .options.areas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
@@ -100,6 +100,16 @@
     #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
 
     .credit { text-align: center; font-size: min(0.68rem, 3.2vw); }
+    #stats-btn { margin-top: 8px; padding: 9px; font-size: 1rem; }
+
+    /* ── 成績 ── */
+    #stats-screen { gap: 14px; }
+    #stats-screen .back { background: none; border: none; }
+    .rates { padding: 4px 16px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; }
+    .rates div { display: flex; justify-content: space-between; gap: 8px; padding: 10px 0; }
+    .rates div + div { border-top: 1px solid var(--line); }
+    .rates dt { font-weight: 700; }
+    .rates dd { color: var(--muted); }
 
     /* ── 続きから ── */
     #resume-screen { justify-content: center; gap: 12px; }
@@ -227,8 +237,25 @@
     <div>
       <p id="best"></p>
       <button id="start-btn" class="primary-btn">スタート</button>
+      <button id="stats-btn" class="secondary-btn">成績を表示</button>
     </div>
     <small class="muted credit">地図データ：Natural Earth を加工して作成</small>
+  </main>
+
+  <main id="stats-screen" class="screen">
+    <header>
+      <button id="stats-back-btn" class="back">← 戻る</button>
+      <h1>国の成績</h1>
+    </header>
+    <dl class="rates">
+      <div><dt>全体</dt><dd data-stats="social/countries"></dd></div>
+      <div><dt>アジア</dt><dd data-stats="social/countries/アジア"></dd></div>
+      <div><dt>ヨーロッパ</dt><dd data-stats="social/countries/ヨーロッパ"></dd></div>
+      <div><dt>アフリカ</dt><dd data-stats="social/countries/アフリカ"></dd></div>
+      <div><dt>北アメリカ</dt><dd data-stats="social/countries/北アメリカ"></dd></div>
+      <div><dt>南アメリカ</dt><dd data-stats="social/countries/南アメリカ"></dd></div>
+      <div><dt>オセアニア</dt><dd data-stats="social/countries/オセアニア"></dd></div>
+    </dl>
   </main>
 
   <main id="resume-screen" class="screen">
@@ -281,7 +308,7 @@
     <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
   </main>
 
-  <script src="../../stats.js"></script>
+  <script src="../../stats.js?v=2"></script>
   <script src="country-data.js"></script>
   <script src="map-data.js"></script>
   <script>
@@ -653,6 +680,8 @@
     }
 
     $('start-btn').addEventListener('click', startNew);
+    $('stats-btn').addEventListener('click', () => { studyStats.refresh(); showScreen('stats-screen'); });
+    $('stats-back-btn').addEventListener('click', showTop);
     $('retry-btn').addEventListener('click', startNew);
     $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
     $('next-btn').addEventListener('click', next);

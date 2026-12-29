@@ -32,11 +32,6 @@ h1 { margin: 20px 0 6px; text-align: center; font-size: 1.7rem; font-weight: 900
 .subjects .card { height: 100%; flex-direction: column; justify-content: center; gap: 6px; min-height: 100px; }
 .card small { display: block; font-size: 0.8rem; font-weight: 600; color: #4a6580; }
 
-/* 正解率 */
-.subject-rate { margin: -14px 0 18px; text-align: center; font-weight: 700; color: #1763b6; }
+/* 科目ごとの正解率（トップ画面） */
 .subjects .card small[data-stats] { color: #1763b6; }
 .subjects a.card { padding: 18px 6px; text-align: center; }
-.rates { margin: 8px 6px 0; font-size: 0.85rem; }
-.rates div { display: flex; justify-content: space-between; padding: 6px 4px; border-bottom: 1px solid #bcd6ee; }
-.rates dt { font-weight: 700; }
-.rates dd { color: #4a6580; }
