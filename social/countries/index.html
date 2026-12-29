@@ -1,0 +1,679 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>国 | liripop study</title>
+  <style>
+    :root {
+      --text: #17324d;
+      --muted: #4a6580;
+      --card: #ffffff;
+      --line: #bcd6ee;
+      --accent: #1763b6;
+      --accent-soft: #d8eafc;
+      --correct: #2e7d4f;
+      --correct-soft: #dcf3df;
+      --wrong: #cf2f2f;
+      --wrong-soft: #ffdcd6;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      background: linear-gradient(160deg, #f5fbff 0%, #e3f2ff 50%, #cbe5fd 100%) fixed;
+      min-height: 100dvh;
+      color: var(--text);
+      line-break: strict;  /* 「ー」や小さい字で行が始まらないようにする */
+    }
+
+    button { font-family: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    button:focus-visible, input:focus-visible + span { outline: 3px solid #f5a623; outline-offset: 3px; }
+
+    .screen {
+      display: none;
+      flex-direction: column;
+      width: 100%;
+      max-width: 480px;
+      min-height: 100dvh;
+      margin: 0 auto;
+      padding: 10px 20px 12px;
+    }
+    .screen.show { display: flex; }
+
+    .muted { color: var(--muted); }
+
+    .primary-btn, .secondary-btn {
+      width: 100%;
+      padding: 12px;
+      border-radius: 16px;
+      font-size: 1.2rem;
+      font-weight: 800;
+    }
+    .primary-btn { border: none; color: #fff; background: linear-gradient(135deg, #2f8fe6, #1b6ec9); box-shadow: 0 6px 18px rgba(23,99,182,0.25); }
+    .secondary-btn { background: var(--card); border: 1px solid var(--line); }
+
+    /* ── トップ ── */
+    #top-screen { gap: clamp(8px, 2dvh, 14px); }
+    #top-screen header { position: relative; text-align: center; }
+    .back { font-size: 0.95rem; font-weight: 700; color: inherit; text-decoration: none; }
+    .back:focus-visible { outline: 3px solid #f5a623; outline-offset: 3px; }
+    #top-screen .back { position: absolute; left: 0; top: 0; padding: 5px 8px 5px 0; }
+    #top-screen h1 { font-size: 1.35rem; font-weight: 900; }
+    #top-screen .options span { padding: clamp(6px, 100dvh / 18 - 25px, 11px) 6px; }
+    #top-screen .options.grid { gap: 8px; }
+    #top-screen .options.areas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+    #top-screen .options.areas label { display: flex; }
+    #top-screen .options.areas span {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      min-height: 40px;
+      padding: 3px 2px;
+      font-size: 0.82rem;
+      line-height: 1.25;
+      border-radius: 12px;
+    }
+
+    #top-screen .options.areas label:first-child { grid-column: span 2; }
+
+    fieldset { border: none; }
+    legend { font-size: 0.85rem; font-weight: 700; margin-bottom: 6px; }
+    .options { display: flex; gap: 10px; }
+    .options.grid { display: grid; grid-template-columns: 1fr 1fr; }
+    .options.grid span { line-height: 1.4; }
+    .options label { flex: 1; cursor: pointer; }
+    .options input { position: absolute; opacity: 0; }
+    .options span {
+      display: block;
+      padding: 16px;
+      text-align: center;
+      font-weight: 700;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 16px;
+    }
+    .options input:checked + span, .options.fixed span { border-color: var(--accent); background: var(--accent-soft); }
+    #best:empty { display: none; }
+    #best { text-align: center; margin-bottom: 6px; color: var(--accent); font-weight: 700; }
+
+    .credit { text-align: center; font-size: min(0.68rem, 3.2vw); }
+
+    /* ── 続きから ── */
+    #resume-screen { justify-content: center; gap: 12px; }
+    #resume-card { padding: 20px 16px; margin-bottom: 8px; text-align: center; line-height: 1.7; background: var(--card); border: 1px solid var(--line); border-radius: 20px; }
+    #resume-card h1 { font-size: 1.25rem; margin-bottom: 6px; }
+    #resume-position { color: var(--accent); font-weight: 700; }
+
+    /* ── クイズ ── */
+    #quiz-screen { gap: 10px; }  /* 図の高さは、ボタンまで1画面に収まるよう 100dvh から逆算する */
+    .quiz-head { display: flex; align-items: center; justify-content: space-between; font-weight: 700; }
+    #quit-btn { background: none; border: none; padding: 6px 8px 6px 0; font-size: 0.95rem; }
+    #score { color: var(--accent); }
+    #progress-track { height: 8px; border-radius: 999px; background: #cfe3f5; overflow: hidden; }
+    #progress-bar { height: 100%; width: 0; background: #2f8fe6; transition: width 0.3s; }
+
+    #question-card {
+      padding: 14px 16px;
+      text-align: center;
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 20px;
+    }
+    #question { font-size: 2rem; font-weight: 900; line-height: 1.25; margin-bottom: 4px; text-wrap: balance; }
+    #question.long { font-size: 1.5rem; }
+    #prompt { font-size: 0.9rem; }
+    #question-rate { font-size: 0.8rem; line-height: 18px; color: var(--accent); font-weight: 700; }
+    #hint-btn { padding: 9px; font-size: 1rem; }
+    #hint-btn:disabled { opacity: 0.4; cursor: default; }
+
+    #question-card.with-figure { position: relative; padding: 10px; }
+    #figure svg { display: block; width: 100%; height: clamp(110px, 100dvh - 468px, 340px); }
+    #figure path { fill: #cfe4f7; stroke: #5d86ab; stroke-width: 0.7; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
+    #figure path.target { fill: #f0592a; stroke: #f0592a; stroke-width: 2; stroke-linecap: round; }  /* 点にしかならない国も見えるようにする */
+    #figure path:only-child { fill: #2f86d8; stroke: #2f86d8; stroke-width: 1.5; }  /* 小さな島も見えるよう縁取る */
+    #figure .ring { fill: none; stroke: #d63a12; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
+    #zoom-btn {
+      position: absolute;
+      left: 8px;
+      top: 8px;
+      padding: 6px 12px;
+      font-size: 0.9rem;
+      font-weight: 700;
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+    }
+
+    #choices { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .choice {
+      min-height: 58px;
+      padding: 8px;
+      font-size: 1.1rem;
+      font-weight: 800;
+      text-wrap: balance;
+      background: var(--card);
+      border: 2px solid var(--line);
+      border-radius: 18px;
+    }
+    .choice:disabled { cursor: default; opacity: 0.45; }
+    .choice.removed { opacity: 0.3; text-decoration: line-through; }
+    .choice.correct { opacity: 1; background: var(--correct-soft); border-color: var(--correct); }
+    .choice.wrong { opacity: 1; background: var(--wrong-soft); border-color: var(--wrong); }
+
+    #feedback { text-align: center; font-size: 0.92rem; line-height: 1.5; }
+    #feedback:empty { display: none; }
+    #feedback strong { font-size: 1.2rem; }
+
+    /* ── 結果 ── */
+    /* 間違えた問題が多いときは、一覧の中だけをスクロールさせる */
+    #result-screen { height: 100dvh; min-height: 0; gap: 10px; }
+    #result-summary { text-align: center; }
+    #result-summary h1 { font-size: 1.35rem; }
+    #result-score { font-size: 2.4rem; line-height: 1.2; font-weight: 900; color: var(--accent); }
+    #mistakes { display: flex; flex-direction: column; min-height: 0; }
+    #mistakes h2 { font-size: 0.95rem; margin-bottom: 6px; }
+    #mistakes ul { overflow-y: auto; list-style: none; border-radius: 16px; background: var(--card); padding: 4px 16px; }
+    #mistakes li { padding: 8px 0; line-height: 1.5; }
+    #mistakes li + li { border-top: 1px solid var(--line); }
+
+    #result-screen button { flex-shrink: 0; }
+
+    #next-btn:not(.show) { display: none; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <main id="top-screen" class="screen show">
+    <header>
+      <a class="back" href="../">← 社会</a>
+      <h1>国</h1>
+    </header>
+
+    <fieldset>
+      <legend>出題形式</legend>
+      <div class="options grid">
+        <label><input type="radio" name="mode" value="toCapital" checked><span>国名<br>→ 首都</span></label>
+        <label><input type="radio" name="mode" value="toCountry"><span>首都<br>→ 国名</span></label>
+        <label><input type="radio" name="mode" value="map"><span>世界地図<br>→ 国名</span></label>
+        <label><input type="radio" name="mode" value="shape"><span>国の形<br>→ 国名</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>地域（複数選択できます）</legend>
+      <div class="options areas">
+        <label><input type="checkbox" name="area" value="all" checked><span>全世界</span></label>
+        <label><input type="checkbox" name="area" value="0"><span>アジア</span></label>
+        <label><input type="checkbox" name="area" value="1"><span>ヨーロッパ</span></label>
+        <label><input type="checkbox" name="area" value="2"><span>アフリカ</span></label>
+        <label><input type="checkbox" name="area" value="3"><span>北アメリカ</span></label>
+        <label><input type="checkbox" name="area" value="4"><span>南アメリカ</span></label>
+        <label><input type="checkbox" name="area" value="5"><span>オセアニア</span></label>
+      </div>
+    </fieldset>
+
+    <fieldset>
+      <legend>問題数</legend>
+      <div class="options">
+        <label><input type="radio" name="count" value="10" checked><span>10問</span></label>
+        <label><input type="radio" name="count" value="all"><span id="count-all"></span></label>
+      </div>
+    </fieldset>
+
+    <div>
+      <p id="best"></p>
+      <button id="start-btn" class="primary-btn">スタート</button>
+    </div>
+    <small class="muted credit">地図データ：Natural Earth を加工して作成</small>
+  </main>
+
+  <main id="resume-screen" class="screen">
+    <a class="back" href="../">← 社会</a>
+    <div id="resume-card">
+      <h1>途中のクイズがあります</h1>
+      <p id="resume-settings" class="muted"></p>
+      <p id="resume-position"></p>
+    </div>
+    <button id="resume-btn" class="primary-btn">続きから</button>
+    <button id="restart-btn" class="secondary-btn">はじめから</button>
+    <button id="discard-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <main id="quiz-screen" class="screen">
+    <div class="quiz-head">
+      <button id="quit-btn">← やめる</button>
+      <span id="progress-text"></span>
+      <span>正解 <span id="score">0</span></span>
+    </div>
+    <div id="progress-track"><div id="progress-bar"></div></div>
+
+    <div id="question-card">
+      <h2 id="question"></h2>
+      <div id="figure" hidden></div>
+      <button id="zoom-btn" hidden></button>
+      <p id="prompt" class="muted"></p>
+      <p id="question-rate"></p>
+    </div>
+
+    <div id="choices"></div>
+    <button id="hint-btn" class="secondary-btn">💡 ヒント（2択にしぼる）</button>
+
+    <div id="feedback" role="status"></div>
+    <button id="next-btn" class="primary-btn">次の問題へ</button>
+  </main>
+
+  <main id="result-screen" class="screen">
+    <div id="result-summary">
+      <h1 id="result-title"></h1>
+      <div id="result-score"></div>
+      <p id="result-note" class="muted"></p>
+    </div>
+    <section id="mistakes">
+      <h2>間違えた問題</h2>
+      <ul id="mistake-list"></ul>
+    </section>
+    <button id="review-btn" class="primary-btn">間違えた問題だけもう一度</button>
+    <button id="retry-btn" class="primary-btn">もう一度挑戦</button>
+    <button id="home-btn" class="secondary-btn">クイズの設定へ戻る</button>
+  </main>
+
+  <script src="../../stats.js"></script>
+  <script src="country-data.js"></script>
+  <script src="map-data.js"></script>
+  <script>
+    // 国の一覧は country-data.js。並び順はトップ画面の地域の value と対応する
+    const REGIONS = window.COUNTRY_REGIONS;
+    const COUNTRIES = REGIONS.flatMap(({ groups }, regionId) => groups.flatMap(group =>
+      group.map(([code, name, capital, cities, extra]) =>
+        ({ code, name, capital, cities: cities.split(' ').filter(Boolean), regionId, group, ...extra }))));
+
+    const MODES = {
+      toCapital: { ask: 'name',     answer: 'capital', prompt: '首都はどこ？' },
+      toCountry: { ask: 'capital',  answer: 'name',    prompt: 'どの国の首都？' },
+      map:       { figure: 'map',   answer: 'name',    prompt: '色のついた国はどこ？' },
+      shape:     { figure: 'shape', answer: 'name',    prompt: 'この形の国はどこ？' },
+    };
+
+    const $ = id => document.getElementById(id);
+
+    let mode = 'toCapital';
+    let areaKey = '';
+    let questions = [];
+    let index = 0;
+    let score = 0;
+    let mistakes = [];
+    let isReview = false;
+    let hintsUsed = 0;   // このクイズで使った回数
+    let hintLevel = 0;   // この問題で使った回数
+
+    function shuffle(items) {
+      const arr = [...items];
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    const selected = name => document.querySelector(`input[name="${name}"]:checked`).value;
+    // where は選んだエリアの番号を「-」でつないだもの（全世界は空）
+    const bestKey = (m, where, count) => `countryquiz_best_${m}_${where && `area${where}_`}${count}`;
+    const getBest = key => parseInt(localStorage.getItem(key) || '0', 10);
+
+    function showScreen(id) {
+      document.querySelectorAll('.screen').forEach(s => s.classList.toggle('show', s.id === id));
+      window.scrollTo(0, 0);
+    }
+
+    const areaInputs = [...document.querySelectorAll('input[name="area"]')];
+    const [worldwide, ...regionInputs] = areaInputs;
+
+    // 「全世界」と各地域は同時に選ばない。全地域を選ぶか、すべて外すと「全世界」になる
+    function syncAreas(changed) {
+      const picked = regionInputs.filter(i => i.checked).length;
+      worldwide.checked = changed === worldwide || picked === 0 || picked === regionInputs.length;
+      if (worldwide.checked) regionInputs.forEach(i => { i.checked = false; });
+    }
+
+    function selectedArea() {
+      const ids = regionInputs.filter(i => i.checked).map(i => Number(i.value));
+      // 点にしか見えない島国は、形のデータがないので「国の形」では出題しない
+      const usable = COUNTRIES.filter(c => selected('mode') !== 'shape' || c.code in window.WORLD_MAP.shape);
+      const countries = ids.length ? usable.filter(c => ids.includes(c.regionId)) : usable;
+      return { key: ids.join('-'), countries, count: selected('count') === 'all' ? countries.length : 10 };
+    }
+
+    function showTop() {
+      const { key, countries, count } = selectedArea();
+      $('count-all').textContent = `全${countries.length}問`;
+
+      const best = getBest(bestKey(selected('mode'), key, count));
+      $('best').textContent = best > 0 ? `🏆 ベスト ${best} / ${count}` : '';
+      showScreen('top-screen');
+    }
+
+    function startNew() {
+      const { key, countries, count } = selectedArea();
+      mode = selected('mode');
+      areaKey = key;
+      startQuiz(shuffle(countries).slice(0, count), false);
+    }
+
+    /* ── 途中経過の保存 ── */
+    // ブラウザの「戻る」やリロードで離れても再開できるよう、出題・回答・ヒントのたびに保存する
+    const PROGRESS_KEY = 'countryquiz_progress';
+
+    // nextIndex: 再開する問題の位置（回答済みなら次の問題。全問回答済みなら問題数と同じ）
+    function saveProgress(nextIndex) {
+      const names = list => list.map(q => q.name);
+      localStorage.setItem(PROGRESS_KEY, JSON.stringify({
+        mode, areaKey, count: selected('count'), isReview, score, hintsUsed,
+        index: nextIndex,
+        hintLevel: nextIndex === index ? hintLevel : 0,
+        questions: names(questions),
+        mistakes: names(mistakes),
+      }));
+    }
+
+    const clearProgress = () => localStorage.removeItem(PROGRESS_KEY);
+
+    // 保存データがない、または壊れているときは null
+    function loadProgress() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(PROGRESS_KEY));
+        const find = names => names.map(name => {
+          const q = COUNTRIES.find(c => c.name === name);
+          if (!q) throw new Error(`不明な国: ${name}`);
+          return q;
+        });
+        return saved && { ...saved, questions: find(saved.questions), mistakes: find(saved.mistakes) };
+      } catch {
+        clearProgress();
+        return null;
+      }
+    }
+
+    function showResume(saved) {
+      // トップ画面の設定も保存時のものに戻す（「はじめから」「もう一度挑戦」で使う）
+      ['mode', 'count'].forEach(name => {
+        document.querySelector(`input[name="${name}"][value="${saved[name]}"]`).checked = true;
+      });
+      const ids = saved.areaKey.split('-');
+      regionInputs.forEach(i => { i.checked = ids.includes(i.value); });
+      syncAreas();
+      ({ mode, areaKey } = saved);
+
+      const label = input => input.nextElementSibling.textContent;
+      const checked = name => [...document.querySelectorAll(`input[name="${name}"]:checked`)].map(label).join('、');
+      const total = saved.questions.length;
+      $('resume-settings').replaceChildren(
+        checked('mode'), document.createElement('br'),
+        `${checked('area')}${saved.isReview ? '／復習' : ''}`);
+      $('resume-position').textContent =
+        `${saved.index < total ? `${saved.index + 1}問目から` : '回答済み'}（全${total}問・正解${saved.score}）`;
+
+      $('resume-btn').onclick = () => {
+        ({ questions, mistakes, index, score, hintsUsed, isReview } = saved);
+        if (index >= questions.length) {
+          showResult();
+          return;
+        }
+        showScreen('quiz-screen');
+        showQuestion(saved.hintLevel);
+      };
+      $('restart-btn').onclick = () => {
+        if (saved.isReview) startQuiz(shuffle(saved.questions), true);
+        else startNew();
+      };
+      showScreen('resume-screen');
+    }
+
+    // 自分でクイズをやめたときは、途中経過を残さない
+    function quitToTop() {
+      clearProgress();
+      showTop();
+    }
+
+    function startQuiz(list, review) {
+      questions = list;
+      isReview = review;
+      index = 0;
+      score = 0;
+      mistakes = [];
+      hintsUsed = 0;
+      showScreen('quiz-screen');
+      showQuestion();
+    }
+
+    // 首都を選ぶとき: 同じ国の他の都市を2つまで、残りは近隣の国の首都を混ぜる
+    // 国を選ぶとき（地図・形を含む）: 近隣の国を3つ混ぜる
+    function makeChoices(q) {
+      const near = shuffle(COUNTRIES.filter(c => c !== q && c.group === q.group));
+      return shuffle(mode === 'toCapital'
+        ? [q.capital, ...shuffle(q.cities).slice(0, 2), ...near.map(c => c.capital)].slice(0, 4)
+        : [q.name, ...near.slice(0, 3).map(c => c.name)]);
+    }
+
+    // usedHints: 再開した問題で、すでに使っていたヒントの回数
+    function showQuestion(usedHints = 0) {
+      const q = questions[index];
+      const { ask, figure, prompt } = MODES[mode];
+
+      $('progress-text').textContent = `${index + 1} / ${questions.length}`;
+      $('progress-bar').style.width = `${index / questions.length * 100}%`;
+      $('score').textContent = score;
+      $('question').hidden = Boolean(figure);
+      $('question').textContent = figure ? '' : q[ask];
+      $('question').classList.toggle('long', !figure && q[ask].length > 9);
+      $('figure').hidden = !figure;
+      $('question-card').classList.toggle('with-figure', Boolean(figure));
+      showFigure(q, figure);
+      $('prompt').textContent = prompt;
+      hintLevel = 0;
+      $('hint-btn').hidden = false;
+      $('hint-btn').disabled = false;
+      $('feedback').replaceChildren();
+      $('next-btn').classList.remove('show');
+      $('next-btn').textContent = index + 1 < questions.length ? '次の問題へ' : '結果を見る';
+
+      showChoices(q);
+      for (let i = 0; i < usedHints; i++) applyHint();
+      showQuestionRate(q);
+      saveProgress(index);
+    }
+
+    /* ── 地図と形の表示 ── */
+    // map-data.js の座標のまま SVG に描き、viewBox で見える範囲を決める（地図は 100 が1度）
+    let toggleZoom = null;
+
+    function svgNode(name, attrs) {
+      const node = document.createElementNS('http://www.w3.org/2000/svg', name);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      return node;
+    }
+
+    // 範囲 [x, y, 幅, 高さ] の中心に合わせた、一辺 size の正方形の表示範囲
+    const squareAround = ([x, y, width, height], size) =>
+      [x + width / 2 - size / 2, y + height / 2 - size / 2, size, size].join(' ');
+
+    function showFigure(q, figure) {
+      $('figure').replaceChildren();
+      $('zoom-btn').hidden = figure !== 'map';
+      if (!figure) return;
+
+      const { map, others, shape, focus } = window.WORLD_MAP;
+      const svg = svgNode('svg', { role: 'img', 'aria-label': figure === 'map' ? '世界地図' : '国の形' });
+      $('figure').append(svg);
+
+      if (figure === 'shape') {
+        const path = svgNode('path', { d: shape[q.code] });
+        svg.append(path);
+        const { x, y, width, height } = path.getBBox();
+        svg.setAttribute('viewBox', squareAround([x, y, width, height], Math.max(width, height) * 1.06));
+        return;
+      }
+
+      const group = svgNode('g', {});
+      svg.append(group);
+      group.append(svgNode('path', { d: others }));
+      COUNTRIES.filter(c => c !== q).forEach(c => group.append(svgNode('path', { d: map[c.code] })));
+      group.append(svgNode('path', { d: map[q.code], class: 'target' }));  // 国境の線が隠れないよう最後に描く
+
+      // focus は、遠くの島や海外領土を除いた国の範囲。拡大範囲と丸の位置の基準にする
+      const box = focus[q.code];
+      const size = Math.max(box[2], box[3]);
+      const all = group.getBBox();
+      // 近隣の国との位置関係が分かる程度に拡大する。オセアニアは島が離れているので広めにする
+      const closeSize = Math.min(Math.max(size * 2.4, REGIONS[q.regionId].name === 'オセアニア' ? 6000 : 2500), all.height);
+      const views = {
+        wide: { viewBox: [all.x, all.y, all.width, all.height].join(' '), size: all.width },
+        close: { viewBox: squareAround(box, closeSize), size: closeSize },
+      };
+      // 小さい国は見落としやすいので丸で囲む
+      const ring = svgNode('circle', { cx: box[0] + box[2] / 2, cy: box[1] + box[3] / 2, class: 'ring' });
+      svg.append(ring);
+
+      let zoomed = false;  // 直後の toggleZoom() で、拡大した状態から始める
+      toggleZoom = () => {
+        zoomed = !zoomed;
+        const view = zoomed ? views.close : views.wide;
+        svg.setAttribute('viewBox', view.viewBox);
+        ring.setAttribute('r', Math.max(size * 0.75, view.size * 0.025));
+        ring.style.display = size < view.size * 0.1 ? '' : 'none';
+        $('zoom-btn').textContent = zoomed ? '全体' : '🔍 拡大';
+      };
+      toggleZoom();
+    }
+
+    function showChoices(q) {
+      const correct = q[MODES[mode].answer];
+      $('choices').replaceChildren(...makeChoices(q).map(choice => {
+        const btn = document.createElement('button');
+        btn.className = 'choice';
+        btn.textContent = choice;
+        btn.addEventListener('click', () => {
+          document.querySelectorAll('.choice').forEach(b => {
+            b.disabled = true;
+            if (b.textContent === correct) b.classList.add('correct');
+          });
+          if (choice !== correct) btn.classList.add('wrong');
+          finishQuestion(choice === correct);
+        });
+        return btn;
+      }));
+    }
+
+    // 間違いの選択肢を2つ消す
+    function applyHint() {
+      const answer = questions[index][MODES[mode].answer];
+      hintLevel++;
+      const wrong = [...document.querySelectorAll('.choice')].filter(b => b.textContent !== answer);
+      shuffle(wrong).slice(0, 2).forEach(b => {
+        b.disabled = true;
+        b.classList.add('removed');
+      });
+      $('hint-btn').disabled = true;
+    }
+
+    function useHint() {
+      hintsUsed++;
+      applyHint();
+      saveProgress(index);
+    }
+
+    const statsKey = q => `social/countries/${REGIONS[q.regionId].name}/${mode}/${q.name}`;
+    const showQuestionRate = q => { $('question-rate').textContent = `この問題の${studyStats.text(statsKey(q))}`; };
+
+    function finishQuestion(isCorrect) {
+      const q = questions[index];
+      if (isCorrect) score++;
+      else mistakes.push(q);
+      $('score').textContent = score;
+      studyStats.record(statsKey(q), isCorrect);
+      showQuestionRate(q);
+      showFeedback(isCorrect);
+      $('progress-bar').style.width = `${(index + 1) / questions.length * 100}%`;
+      $('hint-btn').hidden = true;
+      saveProgress(index + 1);
+      $('next-btn').classList.add('show');
+      $('next-btn').focus();
+    }
+
+    // 漢字を含む名前には、よみを添える
+    const withKana = (name, kana) => kana ? `${name}（${kana}）` : name;
+    const describe = q => `${withKana(q.name, q.kana)} ― ${withKana(q.capital, q.capitalKana)}`;
+
+    function showFeedback(isCorrect) {
+      const q = questions[index];
+      const verdict = document.createElement('strong');
+      verdict.textContent = isCorrect ? '⭕ 正解！' : '❌ 不正解…';
+      const lines = [describe(q)];
+      if (q.note) lines.push(q.note);
+      $('feedback').replaceChildren(verdict, ...lines.map(text => {
+        const div = document.createElement('div');
+        div.textContent = text;
+        return div;
+      }));
+    }
+
+    function next() {
+      index++;
+      if (index < questions.length) showQuestion();
+      else showResult();
+    }
+
+    function showResult() {
+      clearProgress();
+      const total = questions.length;
+      let isNewBest = false;
+
+      // 復習は問題が限られるため、ヒントを使ったときは条件が違うため、ベストスコアの対象にしない
+      if (!isReview && hintsUsed === 0) {
+        const key = bestKey(mode, areaKey, total);
+        isNewBest = score > getBest(key);
+        if (isNewBest) localStorage.setItem(key, score);
+      }
+
+      $('result-title').textContent = score === total ? '🎉 全問正解！' : '結果';
+      $('result-score').textContent = `${score} / ${total}`;
+      $('result-note').textContent =
+        `正答率 ${Math.round(score / total * 100)}%${isNewBest ? '・ベスト更新！' : ''}${hintsUsed ? `・ヒント${hintsUsed}回` : ''}`;
+
+      $('mistakes').hidden = $('review-btn').hidden = mistakes.length === 0;
+      $('mistake-list').replaceChildren(...mistakes.map(q => {
+        const li = document.createElement('li');
+        li.textContent = describe(q);
+        return li;
+      }));
+      showScreen('result-screen');
+    }
+
+    $('start-btn').addEventListener('click', startNew);
+    $('retry-btn').addEventListener('click', startNew);
+    $('review-btn').addEventListener('click', () => startQuiz(shuffle(mistakes), true));
+    $('next-btn').addEventListener('click', next);
+    $('zoom-btn').addEventListener('click', () => toggleZoom());
+    $('hint-btn').addEventListener('click', useHint);
+    $('quit-btn').addEventListener('click', quitToTop);
+    $('discard-btn').addEventListener('click', quitToTop);
+    $('home-btn').addEventListener('click', showTop);
+    areaInputs.forEach(i => i.addEventListener('change', () => syncAreas(i)));
+    document.querySelectorAll('#top-screen input').forEach(i => i.addEventListener('change', showTop));
+
+    // 数字キー 1〜4 でも回答できる
+    document.addEventListener('keydown', e => {
+      if (!$('quiz-screen').classList.contains('show') || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (/^[1-4]$/.test(e.key)) document.querySelectorAll('.choice')[e.key - 1]?.click();
+    });
+
+    syncAreas();  // ブラウザが前回の選択を復元した場合に備える
+    const savedProgress = loadProgress();
+    if (savedProgress) showResume(savedProgress);
+    else showTop();
+  </script>
+</body>
+</html>
